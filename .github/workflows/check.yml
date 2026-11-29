@@ -24,7 +24,7 @@ jobs:
 
       # Installs the tools pinned in mise.toml and caches them. Every step below is a mise task, so each failure
       # reproduces locally with the same command.
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           version: 2026.10.19 # mise itself; pinned, see CLAUDE.md
 
@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
 
       # Only Go: linting runs in the check job above.
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           version: 2026.10.19 # mise itself; pinned, see CLAUDE.md
           install_args: go
@@ -94,7 +94,7 @@ jobs:
           dry-run: true
 
       # mise only, no tools: the task needs none.
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           version: 2026.10.19 # mise itself; pinned, see CLAUDE.md
           install: false
@@ -150,7 +150,7 @@ jobs:
           fetch-depth: 0 # goreleaser needs the tags for the version.
           persist-credentials: false
 
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
         with:
           version: 2026.10.19 # mise itself; pinned, see CLAUDE.md
 
