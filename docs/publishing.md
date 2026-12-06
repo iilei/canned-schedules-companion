@@ -37,8 +37,8 @@ which needs the script's tools (`curl`, `jq`, the AWS CLI, …). One publish run
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.11/templates/publish.yml
-    integrity: sha256-mLIVmqmehakMXaILwMLz/+FVyUFHMiJSlBSQBEl3/sw=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.12/templates/publish.yml
+    integrity: sha256-UQbD97xKZBc9cHFnqh9p/qzEKgHuJ2m+Qb7Z8eaLbrk=
     inputs:
       # a copy of publish/upload-artifactory.sh
       post-fetch-script: scripts/upload-schedules.sh
