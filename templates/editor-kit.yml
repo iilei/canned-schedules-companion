@@ -1,0 +1,95 @@
+# Checks the catalog's committed editor kit (.editor-support): it must be the kit canned-schedules editor-kit writes
+# for the catalog's flags, so editors color the states the catalog checks with. Runs in merge request pipelines and on
+# the default branch when the kit or the args file changes, and fails with the files that differ and how to write
+# the kit again. The kit is built with the version it names, so only a changed config shows. Reads files only: no
+# token, no API calls.
+spec:
+  description: Checks that the catalog's committed editor kit matches its flags.
+  inputs:
+    stage:
+      description: The stage of the job.
+      default: test
+    version:
+      description: The canned-schedules-companion release to install.
+      default: "0.3.13"
+      regex: ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$
+    image:
+      description: The job's image. An image that already contains the binary, curl and gnupg skips the downloads.
+      default: alpine:3.22
+    dir:
+      description: The kit's folder in the repository.
+      default: .editor-support
+    args-file:
+      description: The catalog's flags, as canned-schedules.args, read from the commit being checked. A missing file means none.
+      default: canned-schedules.args
+---
+canned-schedule-editor-kit:
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        paths:
+          - $[[ inputs.dir ]]/**/*
+          - $[[ inputs.args-file ]]
+  variables:
+    CS_VERSION: $[[ inputs.version ]]
+    CS_DIR:
+      value: $[[ inputs.dir ]]
+      expand: false
+    CS_ARGS_FILE:
+      value: $[[ inputs.args-file ]]
+      expand: false
+    # canned-schedules' release key, the only one that may sign the download.
+    CS_RELEASE_KEY: B645234C9CB8175ECA5D78A5C8447A2252E9E7B6
+  script:
+    - |
+      set -eu
+
+      fail() {
+        printf 'canned-schedule-editor-kit: %s\n' "$1" >&2
+        exit 2
+      }
+
+      if ! command -v canned-schedules-companion >/dev/null; then
+        command -v curl >/dev/null || apk add --no-cache --quiet curl
+        command -v gpg >/dev/null || apk add --no-cache --quiet gnupg
+
+        case $(uname -m) in
+          x86_64) arch=x86_64 ;;
+          aarch64) arch=arm64 ;;
+          armv7l) arch=armv7 ;;
+          *) fail "no release for $(uname -m)" ;;
+        esac
+
+        archive=canned-schedules-companion_${CS_VERSION}_linux_${arch}.tar.gz
+        release=https://github.com/iilei/canned-schedules-companion/releases/download/v$CS_VERSION
+        bin_dir=$(mktemp -d)
+
+        for file in "$archive" checksums.txt checksums.txt.sig release-key.asc; do
+          curl --fail --silent --show-error --location --max-time 120 --output "$bin_dir/$file" "$release/$file"
+        done
+
+        GNUPGHOME=$(mktemp -d)
+        export GNUPGHOME
+        gpg --batch --quiet --import "$bin_dir/release-key.asc"
+        gpg --batch --status-fd 1 --verify "$bin_dir/checksums.txt.sig" "$bin_dir/checksums.txt" 2>/dev/null |
+          grep -q "^\[GNUPG:\] VALIDSIG .* $CS_RELEASE_KEY\$" || fail 'the release signature is not valid'
+        (cd "$bin_dir" && awk -v f="$archive" '$2 == f' checksums.txt | sha256sum -c -s -) ||
+          fail 'the download does not match checksums.txt'
+
+        tar -xzf "$bin_dir/$archive" -C "$bin_dir" canned-schedules-companion
+        PATH=$bin_dir:$PATH
+      fi
+
+      # The flags of this commit: the kit must match the config it is merged with.
+      set --
+      if [ -n "$CS_ARGS_FILE" ] && [ -f "$CS_ARGS_FILE" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+          line=${line%"$(printf '\r')"}
+          case $line in '' | '#'*) continue ;; esac
+          set -- "$@" "$line"
+        done < "$CS_ARGS_FILE"
+      fi
+
+      canned-schedules-companion editor-kit check "$@" "$CS_DIR"

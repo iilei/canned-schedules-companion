@@ -18,6 +18,7 @@ and publishing what a merge request merged, tied to its review by digest. Housek
   | review        | `review render`    | `review post`                   |
   | promotion     | `promote prepare`  | `promote open`                  |
   | publishing    | `publish prepare`  | `publish fetch`, `publish post` |
+  | editor kit    | `editor-kit check` |                                 |
   | housekeeping  | `housekeep check`  | `housekeep retire` (planned)    |
 
   Forge verbs that write support `--dry-run`, and all take the forge explicitly (`--forge github` or
@@ -34,6 +35,7 @@ playground
 review
 promote
 publish
+editor-kit
 :::
 
 :::{toctree}
