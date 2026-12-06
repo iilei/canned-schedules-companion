@@ -1,0 +1,88 @@
+name: Canned schedule editor kit
+description: Checks that the catalog's committed editor kit (.editor-support) matches the catalog's flags, so editors color the states the catalog checks with.
+branding:
+  icon: calendar
+  color: green
+
+# The caller checks out the repository and runs it on push and pull_request (paths: the kit's folder and the args
+# file); it needs contents: read only, and writes nothing anywhere. The flags come from the checkout: the kit must
+# match the config it is merged with. Inputs reach the shell only through environment variables, never through ${{ }}
+# inside a script.
+inputs:
+  version:
+    description: The canned-schedules-companion release to install. The default is the release this action belongs to.
+    default: "0.3.13"
+  dir:
+    description: The kit's folder in the repository.
+    default: .editor-support
+  args-file:
+    description: The catalog's flags, as canned-schedules.args. A missing file means none.
+    default: canned-schedules.args
+  token:
+    description: The token mise uses to read the release from GitHub's API.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    # mise runs in a new directory, so a mise.toml in the caller's checkout can't change what gets installed.
+    - id: setup
+      name: Check the inputs and prepare a working directory
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        fail() {
+          printf '::error::%s\n' "$1"
+          exit 2
+        }
+        [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || fail 'version: want a release such as 1.2.3'
+        [[ -f $GITHUB_WORKSPACE/.git || -d $GITHUB_WORKSPACE/.git ]] || fail 'check out the repository first'
+        work_dir=$(mktemp -d "$RUNNER_TEMP/canned-schedule-editor-kit.XXXXXX")
+        printf 'work-dir=%s\n' "$work_dir" >> "$GITHUB_OUTPUT"
+
+    # Verifies the release's build provenance attestation on install.
+    - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      with:
+        version: 2026.10.19 # mise itself; pinned, see CLAUDE.md
+        install_args: github:iilei/canned-schedules-companion@${{ inputs.version }}
+        working_directory: ${{ steps.setup.outputs.work-dir }}
+        github_token: ${{ inputs.token }}
+        cache: false
+
+    - name: Check the editor kit
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        VERSION: ${{ inputs.version }}
+        DIR: ${{ inputs.dir }}
+        ARGS_FILE: ${{ inputs.args-file }}
+        WORK_DIR: ${{ steps.setup.outputs.work-dir }}
+      run: |
+        set -uo pipefail
+        args=()
+        if [[ -n $ARGS_FILE && -f $ARGS_FILE ]]; then
+          while IFS= read -r line || [[ -n $line ]]; do
+            line=${line%$'\r'}
+            case $line in '' | '#'*) continue ;; esac
+            args+=("$line")
+          done < "$ARGS_FILE"
+        fi
+        # The binary's path, looked up from the working directory, so mise doesn't read a mise.toml in the checkout.
+        bin=$(cd "$WORK_DIR" && mise exec "github:iilei/canned-schedules-companion@$VERSION" -- \
+          sh -c 'command -v canned-schedules-companion') || {
+          printf '::error::canned-schedules-companion is not installed\n'
+          exit 2
+        }
+        rc=0
+        report=$("$bin" editor-kit check ${args[@]+"${args[@]}"} "$DIR" 2>&1) || rc=$?
+        printf '%s\n' "$report"
+        # The report names repository paths only; a long tilde fence keeps them from rendering as Markdown.
+        printf '### Editor kit\n\n~~~~~~text\n%s\n~~~~~~\n' "$report" >> "$GITHUB_STEP_SUMMARY"
+        case $rc in
+          0) ;;
+          1) printf '::error::The editor kit in %s does not match the catalog flags; the log says how to fix it.\n' "$DIR" ;;
+          *) printf '::error::The editor kit could not be checked (exit code %s); the log says why.\n' "$rc" ;;
+        esac
+        exit "$rc"

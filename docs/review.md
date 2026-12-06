@@ -51,8 +51,8 @@ project access token with the Developer role to label and rename merge requests 
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.12/templates/review.yml
-    integrity: sha256-a1eU1fRA8jv3XlTBihmkLmsaXgeK64AJIUiyTy0y+CU=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.13/templates/review.yml
+    integrity: sha256-sx4F9PrtKoEq9JJbc6BBbrLxYizfjVZ+FwjCPW0WUQY=
 ```
 
 Merge requests from forks run their pipelines in the fork, where the variable isn't set; let the project run fork

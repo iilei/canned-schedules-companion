@@ -247,6 +247,18 @@ talks to a forge lives here.
   **Token: a project access token with `api` and the Planner role** (tested Guest to Maintainer): Guest gets a 404 on
   confidential issues and, since the label (`v0.2.0`), a 403 on labels; every role can post on locked and closed issues, and `read_api` only allows `--dry-run`. A
   new project access token can answer 404 for a few seconds, until GitLab has applied its membership.
+- **Editor kit drift check (decided and built 2026-12-06):** a catalog may commit the core's editor kit
+  (`.editor-support`, from `canned-schedules editor-kit` with `canned-schedules.args`); `editor-kit check [flags]
+  [dir]` (local, `internal/editorkit.Check`) builds it again with the core library's `EditorKit` and compares file by
+  file (changed, missing, extra). **It builds with the version the committed kit's `VERSION` names**
+  (`cs.EditorKitVersion`), so a kit written by the catalog's pinned CLI matches although the companion pins another
+  core; only a changed config or generator shows, and a mismatch with differing versions says so. Flags come from the
+  **checked-out** args file, not the base branch as in the review: the kit must match the config it is merged with,
+  and the check guards nothing that could be loosened. Exit 0 match, 1 stale or no valid config or no kit's
+  `VERSION`, 2 no directory or a bad command line. Wrappers: `editor-kit/action.yml` (push and pull_request,
+  `contents: read`) and `templates/editor-kit.yml` (merge request pipelines and the default branch, `changes` on the
+  folder and the args file, no token); `action:version` covers both. First released in `v0.3.13`; the CI job that runs
+  the action against a release can only follow that release, and the demo repo's workflow is its first live run.
 - **Minimal token scopes (decided and tested 2026-11-28; the core's "Still open" item):** `docs/permissions.md` holds
   the tables. Tested on GitLab CE 19.4.1 with one project access token per role against every call the components
   make (private project), and on GitHub with a throwaway workflow on the demo repo that called every endpoint once per
@@ -410,6 +422,7 @@ talks to a forge lives here.
   `Artifactory`, `S3`), pure (step 3).
 - `playground/action.yml`, `review/action.yml`: the GitHub Actions for the playground on Pages and the pull request
   review; `action:version` checks their version defaults with the others.
+- `editor-kit/action.yml`, `templates/editor-kit.yml`, `internal/editorkit`: the editor kit's drift check.
 - `internal/preview`: step 1's local part (`Render`, `Body`, `ParseLink`, `ParseFiddleBase`, `FiddleLink`), pure.
 - `internal/forge`: what the forge clients share.
 - `internal/forge/github`: the only code that talks to GitHub.

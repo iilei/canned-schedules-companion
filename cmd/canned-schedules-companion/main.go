@@ -14,12 +14,13 @@
 //	canned-schedules-companion publish fetch --forge github|gitlab --repo P --commit SHA [flags]
 //	canned-schedules-companion publish prepare --merge-request-file merge-request.json [flags] file...
 //	canned-schedules-companion publish post --forge github|gitlab --repo P [flags] dir
+//	canned-schedules-companion editor-kit check [flags] [dir]
 //
 // Every step splits into local verbs (render, prepare, check), which read and write files only, and forge verbs
 // (post, open, publish, retire), which write to GitHub or GitLab, support --dry-run and take the forge explicitly.
 //
-// Exit codes: 0 when the schedule is valid (render) or the comment is posted (post), 1 when the schedule has errors,
-// 2 when the command line, the environment or the forge is unusable.
+// Exit codes: 0 when the schedule is valid (render) or the comment is posted (post), 1 when the schedule has errors
+// (or the editor kit doesn't match its config), 2 when the command line, the environment or the forge is unusable.
 package main
 
 import (
@@ -68,6 +69,7 @@ const usage = `usage: canned-schedules-companion preview render [flags] request.
        canned-schedules-companion publish fetch --forge github|gitlab --repo P --commit SHA [flags]
        canned-schedules-companion publish prepare --merge-request-file merge-request.json [flags] file...
        canned-schedules-companion publish post --forge github|gitlab --repo P [flags] dir
+       canned-schedules-companion editor-kit check [flags] [dir]
        canned-schedules-companion --version
 `
 
@@ -85,6 +87,7 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"publish fetch":    publishFetch,
 	"publish prepare":  publishPrepare,
 	"publish post":     publishPost,
+	"editor-kit check": editorKitCheck,
 }
 
 // version is set by goreleaser (-ldflags -X main.version=…); without it the module version is used.
