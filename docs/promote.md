@@ -99,8 +99,8 @@ that is who approves.
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.11/templates/promote.yml
-    integrity: sha256-g2HiW62M3JNJdl9ofrnejJj88N8Dy6rUttqufqwh/pY=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.12/templates/promote.yml
+    integrity: sha256-o905cbaCxUTjCDruWTRHhIdCG07SB40FK4hvBj6aObs=
 ```
 
 Inputs: `stage` (`deploy`), `version`, `image`, `approved-label`, `catalog-dir`, `args-file` (read from the
