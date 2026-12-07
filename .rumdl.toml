@@ -1,6 +1,7 @@
 [global]
-# Test inputs are schedule requests (one is invalid on purpose); LICENSE.md is the fsl.software template, verbatim.
-exclude = ["testdata/*.md", "LICENSE.md"]
+# Test inputs are schedule requests (one is invalid on purpose) and a generated editor kit; LICENSE.md is the fsl.software
+# template, verbatim.
+exclude = ["testdata/*.md", "testdata/editor-kit/**", "LICENSE.md"]
 extend-enable = ["MD060", "MD001", "MD003", "MD022", "MD025", "MD032"]
 
 [MD013]

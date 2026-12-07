@@ -138,6 +138,49 @@ jobs:
             and .propose.update.prefill == false and .catalog.names == []
             and .args == ["--error-unless-alert-pattern", "(?i)NOTE|TIP"]' "$SITE_DIR/site.json"
 
+  # The editor-kit action against the newest release, on a kit committed in testdata (canned-schedules 0.3.9 with
+  # testdata/editor-kit/canned-schedules.args): it must pass with those flags, and fail when the flags name another
+  # state or the folder is missing (the exit codes, 1 and 2, are the binary's and tested there).
+  editor-kit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./editor-kit
+        with:
+          version: 0.3.13 # The newest release; the action's default may name the one being prepared.
+          dir: testdata/editor-kit/.editor-support
+          args-file: testdata/editor-kit/canned-schedules.args
+
+      - id: stale
+        continue-on-error: true
+        uses: ./editor-kit
+        with:
+          version: 0.3.13
+          dir: testdata/editor-kit/.editor-support
+          args-file: testdata/editor-kit/stale.args
+
+      - id: missing
+        continue-on-error: true
+        uses: ./editor-kit
+        with:
+          version: 0.3.13
+          dir: testdata/editor-kit/no-such-dir
+          args-file: testdata/editor-kit/canned-schedules.args
+
+      - env:
+          STALE: ${{ steps.stale.outcome }}
+          MISSING: ${{ steps.missing.outcome }}
+        run: |
+          set -euo pipefail
+          [ "$STALE" = failure ] || { echo "::error::a stale kit passed ($STALE)"; exit 1; }
+          [ "$MISSING" = failure ] || { echo "::error::a missing kit passed ($MISSING)"; exit 1; }
+
   # Every release archive, cross-compiled as the release would (no signing, no publishing): a dependency update merges
   # without a human, so it has to prove that all release targets still build.
   binaries:
@@ -156,11 +199,11 @@ jobs:
 
       - run: mise run release:snapshot
 
-  # Merges Dependabot's pull requests once everything above is green. "needs" is the gate: action and binaries aren't
+  # Merges Dependabot's pull requests once everything above is green. "needs" is the gate: action, editor-kit and binaries aren't
   # required checks in the ruleset, so auto-merge is only switched on after they passed. Rebase is the only merge
   # method allowed.
   automerge:
-    needs: [check, test, action, binaries]
+    needs: [check, test, action, editor-kit, binaries]
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5

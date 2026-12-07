@@ -1,0 +1,263 @@
+{
+  "comment": "canned-schedules 0.3.9, config sha256:f097342f65c47a6f723944020d66322cab1b975f7ff3c521ee57c0153427c4e0",
+  "scopeName": "markdown.canned-schedule.injection",
+  "injectionSelector": "L:text.html.markdown -markup.fenced_code -markup.raw -comment",
+  "repository": {
+    "code-span": {
+      "name": "markup.inline.raw.string.markdown",
+      "match": "(`+)(?!`)(.+?)(?<!`)(\\1)(?!`)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.raw.markdown"
+        },
+        "3": {
+          "name": "punctuation.definition.raw.markdown"
+        }
+      }
+    },
+    "meta-item": {
+      "match": "(?:^|\\G)[ \\t\\x{00A0}]*([-*+])[ \\t\\x{00A0}]+((?:x-[a-z0-9](?:-?[a-z0-9]){0,39})|schema-version)[ \\t\\x{00A0}]*(:)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.begin.markdown"
+        },
+        "2": {
+          "name": "variable.other.attribute.canned-schedule"
+        },
+        "3": {
+          "name": "punctuation.separator.key-value.canned-schedule"
+        }
+      }
+    },
+    "range-item": {
+      "name": "meta.time-range.canned-schedule",
+      "match": "(?:^|\\G)[ \\t\\x{00A0}]*([-*+])[ \\t\\x{00A0}]+(`)[ \\t\\x{00A0}]*([0-9]{1,2}:[0-9]{2})[ \\t\\x{00A0}]*(`)[ \\t\\x{00A0}]+(to)[ \\t\\x{00A0}]+(`)[ \\t\\x{00A0}]*([0-9]{1,2}:[0-9]{2})[ \\t\\x{00A0}]*(`)([ \\t\\x{00A0}]+.*)$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.begin.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.raw.markdown"
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#time"
+            }
+          ]
+        },
+        "4": {
+          "name": "punctuation.definition.raw.markdown"
+        },
+        "5": {
+          "name": "keyword.operator.range.canned-schedule"
+        },
+        "6": {
+          "name": "punctuation.definition.raw.markdown"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#time"
+            }
+          ]
+        },
+        "8": {
+          "name": "punctuation.definition.raw.markdown"
+        },
+        "9": {
+          "patterns": [
+            {
+              "include": "#weekday"
+            }
+          ]
+        }
+      }
+    },
+    "schedule-base": {
+      "name": "meta.directive.schedule-base.canned-schedule",
+      "begin": "^[ ]{0,3}(>)[ \\t\\x{00A0}]*(\\[!)(?i:(SCHEDULE))(-)(?i:(BASE))(\\])[ \\t\\x{00A0}]*(.*?)[ \\t\\x{00A0}]*$",
+      "while": "^[ ]{0,3}(>)[ \\t\\x{00A0}]?",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.admonition.begin.canned-schedule"
+        },
+        "3": {
+          "name": "entity.name.namespace.schedule.canned-schedule"
+        },
+        "4": {
+          "name": "punctuation.separator.namespace.canned-schedule"
+        },
+        "5": {
+          "name": "entity.name.type.directive.canned-schedule"
+        },
+        "6": {
+          "name": "punctuation.definition.admonition.end.canned-schedule"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#state-name"
+            }
+          ]
+        }
+      },
+      "whileCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        }
+      }
+    },
+    "schedule-meta": {
+      "name": "meta.directive.schedule-meta.canned-schedule",
+      "begin": "^[ ]{0,3}(>)[ \\t\\x{00A0}]*(\\[!)(?i:(SCHEDULE))(-)(?i:(META))(\\])[ \\t\\x{00A0}]*(.*?)[ \\t\\x{00A0}]*$",
+      "while": "^[ ]{0,3}(>)[ \\t\\x{00A0}]?",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.admonition.begin.canned-schedule"
+        },
+        "3": {
+          "name": "entity.name.namespace.schedule.canned-schedule"
+        },
+        "4": {
+          "name": "punctuation.separator.namespace.canned-schedule"
+        },
+        "5": {
+          "name": "entity.name.type.directive.canned-schedule"
+        },
+        "6": {
+          "name": "punctuation.definition.admonition.end.canned-schedule"
+        },
+        "7": {
+          "name": "string.unquoted.summary.canned-schedule"
+        }
+      },
+      "whileCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#meta-item"
+        },
+        {
+          "include": "#code-span"
+        }
+      ]
+    },
+    "schedule-state": {
+      "name": "meta.directive.schedule-state.canned-schedule",
+      "begin": "^[ ]{0,3}(>)[ \\t\\x{00A0}]*(\\[!)(?i:(SCHEDULE))(-)(?i:(STATE))(\\])[ \\t\\x{00A0}]*(.*?)[ \\t\\x{00A0}]*$",
+      "while": "^[ ]{0,3}(>)[ \\t\\x{00A0}]?",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.admonition.begin.canned-schedule"
+        },
+        "3": {
+          "name": "entity.name.namespace.schedule.canned-schedule"
+        },
+        "4": {
+          "name": "punctuation.separator.namespace.canned-schedule"
+        },
+        "5": {
+          "name": "entity.name.type.directive.canned-schedule"
+        },
+        "6": {
+          "name": "punctuation.definition.admonition.end.canned-schedule"
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#state-name"
+            }
+          ]
+        }
+      },
+      "whileCaptures": {
+        "1": {
+          "name": "punctuation.definition.quote.begin.markdown"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#range-item"
+        },
+        {
+          "include": "#code-span"
+        },
+        {
+          "include": "#weekday"
+        }
+      ]
+    },
+    "state-name": {
+      "patterns": [
+        {
+          "comment": "Closed",
+          "name": "constant.language.state.canned-schedule constant.language.state.state-0.canned-schedule",
+          "match": "(?<![\\w-])(?i:Closed)(?![\\w-])"
+        },
+        {
+          "comment": "Email",
+          "name": "constant.language.state.canned-schedule constant.language.state.state-1.canned-schedule",
+          "match": "(?<![\\w-])(?i:Email)(?![\\w-])"
+        },
+        {
+          "comment": "Phone",
+          "name": "constant.language.state.canned-schedule constant.language.state.state-2.canned-schedule",
+          "match": "(?<![\\w-])(?i:Phone)(?![\\w-])"
+        },
+        {
+          "name": "invalid.illegal.unknown-state.canned-schedule",
+          "match": "\\S.*"
+        }
+      ]
+    },
+    "time": {
+      "patterns": [
+        {
+          "name": "constant.other.time.canned-schedule",
+          "match": "(?<![0-9])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9])"
+        },
+        {
+          "comment": "there is no 24:00: a range that runs until midnight ends at 00:00",
+          "name": "invalid.illegal.time.canned-schedule",
+          "match": "\\S+"
+        }
+      ]
+    },
+    "weekday": {
+      "patterns": [
+        {
+          "name": "constant.other.weekday.canned-schedule",
+          "match": "\\b(?:MON|TUE|WED|THU|FRI|SAT|SUN)\\b"
+        },
+        {
+          "name": "punctuation.separator.weekday.canned-schedule",
+          "match": "(?<=[A-Z])[ \\t\\x{00A0}]*[-,][ \\t\\x{00A0}]*(?=[A-Z])"
+        }
+      ]
+    }
+  },
+  "patterns": [
+    {
+      "include": "#schedule-meta"
+    },
+    {
+      "include": "#schedule-base"
+    },
+    {
+      "include": "#schedule-state"
+    }
+  ]
+}

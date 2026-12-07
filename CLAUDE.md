@@ -257,8 +257,11 @@ talks to a forge lives here.
   and the check guards nothing that could be loosened. Exit 0 match, 1 stale or no valid config or no kit's
   `VERSION`, 2 no directory or a bad command line. Wrappers: `editor-kit/action.yml` (push and pull_request,
   `contents: read`) and `templates/editor-kit.yml` (merge request pipelines and the default branch, `changes` on the
-  folder and the args file, no token); `action:version` covers both. First released in `v0.3.13`; the CI job that runs
-  the action against a release can only follow that release, and the demo repo's workflow is its first live run.
+  folder and the args file, no token); `action:version` covers both. First released in `v0.3.13`; live-tested on the demo
+  repo (the action) and the local GitLab catalog (the template). CI's `editor-kit` job (2026-12-07) runs the action
+  against the newest release on a kit committed in `testdata/editor-kit` (canned-schedules 0.3.9 with that folder's
+  `canned-schedules.args`): it must pass, and fail with `stale.args` (one more state) and with a missing folder. A
+  core bump in `go.mod` doesn't touch it: the job tests the released binary, which builds with the kit's version.
 - **Minimal token scopes (decided and tested 2026-11-28; the core's "Still open" item):** `docs/permissions.md` holds
   the tables. Tested on GitLab CE 19.4.1 with one project access token per role against every call the components
   make (private project), and on GitHub with a throwaway workflow on the demo repo that called every endpoint once per

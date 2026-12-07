@@ -1,0 +1,5 @@
+# canned-schedules.args with one more state: the committed kit no longer matches.
+--set-config-at
+states
+--set-config-value
+[{"id": "Closed", "display-name": "Closed"}, {"id": "Email", "display-name": "Email only"}, {"id": "Phone", "display-name": "Phone and email"}, {"id": "Chat", "display-name": "Chat"}]
