@@ -324,7 +324,7 @@ talks to a forge lives here.
   - **`version` defaults to a literal release, not `github.action_ref` (decided 2026-11-18):** callers pin actions to
     commit SHAs, and a SHA names no release. The PR that prepares a release bumps the default (`mise run version:bump
     <to>`, since 2026-12-07: the version inputs found by path with yq, the docs' includes and their integrity, then
-    `action:version`); `action:version`
+    `action:version`, which finds the inputs the same way and requires every component's docs include); `action:version`
     fails the release build when it differs from the tag. CI passes the newest published release explicitly, so that
     PR stays green before the tag exists.
   - **Everything runs from a new directory under `RUNNER_TEMP`,** so a `mise.toml` in the caller's checkout can't

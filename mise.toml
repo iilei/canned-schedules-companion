@@ -161,87 +161,50 @@ arg "<tag>" help="The release tag, e.g. v1.2.3"
 '''
 run = '''
 set -eu
-have=$(awk '/^  version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' action.yml)
 want=${usage_tag#v}
-if [ "$have" != "$want" ]; then
-  echo "action.yml installs $have, but the tag is $want: bump the default of its version input" >&2
-  exit 1
-fi
-echo "action.yml installs $have"
-for f in playground/action.yml review/action.yml promote/action.yml publish/action.yml editor-kit/action.yml; do
-  have=$(awk '/^  version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' "$f")
+fail=0
+found=0
+
+# Every version input, found by path as version:bump finds them: .inputs.version.default in the first document of a
+# composite action, .spec.inputs.version.default of a GitLab component. Each must install the tag's release, and each
+# component must be included in the docs from the tag with its current integrity.
+list=$(git ls-files -z '*.yml' '*.yaml' | xargs -0 -n 1 sh -c '
+  yq "select(documentIndex == 0)
+    | ((.inputs.version.default | select(tag == \"!!str\") | [\"action\", filename, line, .]),
+       (.spec.inputs.version.default | select(tag == \"!!str\") | [\"component\", filename, line, .]))
+    | @tsv" "$0" 2>/dev/null || true
+')
+tab=$(printf '\t')
+while IFS="$tab" read -r kind file line have; do
+  [ -n "$file" ] || continue
+  found=$((found + 1))
   if [ "$have" != "$want" ]; then
-    echo "$f installs $have, but the tag is $want: bump the default of its version input" >&2
-    exit 1
+    echo "$file:$line installs $have, but the tag is $want: run mise run version:bump $want" >&2
+    fail=1
+    continue
   fi
-  echo "$f installs $have"
-done
-have=$(awk '/^    version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' templates/issue-preview.yml)
-if [ "$have" != "$want" ]; then
-  echo "templates/issue-preview.yml installs $have, but the tag is $want: bump the default of its version input" >&2
-  exit 1
-fi
-echo "templates/issue-preview.yml installs $have"
-have=$(awk '/^    version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' templates/playground.yml)
-if [ "$have" != "$want" ]; then
-  echo "templates/playground.yml installs $have, but the tag is $want: bump the default of its version input" >&2
-  exit 1
-fi
-echo "templates/playground.yml installs $have"
-for f in templates/promote.yml templates/publish.yml templates/editor-kit.yml; do
-  have=$(awk '/^    version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' "$f")
-  if [ "$have" != "$want" ]; then
-    echo "$f installs $have, but the tag is $want: bump the default of its version input" >&2
-    exit 1
+  echo "$file installs $have"
+  [ "$kind" = component ] || continue
+  integrity=sha256-$(openssl dgst -sha256 -binary "$file" | base64)
+  if ! git grep -q -F "/refs/tags/$usage_tag/$file" -- '*.md'; then
+    echo "the docs don't include $file from $usage_tag" >&2
+    fail=1
+  elif ! git grep -q -F "integrity: $integrity" -- '*.md'; then
+    echo "the docs have another integrity for $file: want $integrity" >&2
+    fail=1
+  else
+    echo "the docs include $file from $usage_tag"
   fi
-  echo "$f installs $have"
-  integrity=sha256-$(openssl dgst -sha256 -binary "$f" | base64)
-  grep -Fq "/refs/tags/$usage_tag/$f" docs/*.md || {
-    echo "the docs don't include $f from $usage_tag" >&2
-    exit 1
-  }
-  grep -Fq "integrity: $integrity" docs/*.md || {
-    echo "the docs have another integrity for $f: want $integrity" >&2
-    exit 1
-  }
-  echo "the docs include $f from $usage_tag"
-done
-have=$(awk '/^    version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' templates/review.yml)
-if [ "$have" != "$want" ]; then
-  echo "templates/review.yml installs $have, but the tag is $want: bump the default of its version input" >&2
-  exit 1
-fi
-echo "templates/review.yml installs $have"
-integrity=sha256-$(openssl dgst -sha256 -binary templates/issue-preview.yml | base64)
-grep -Fq "/refs/tags/$usage_tag/templates/issue-preview.yml" docs/*.md || {
-  echo "the docs don't include the template from $usage_tag" >&2
-  exit 1
-}
-grep -Fq "integrity: $integrity" docs/*.md || {
-  echo "the docs have another integrity for the template: want $integrity" >&2
-  exit 1
-}
-echo "the docs include the template from $usage_tag"
-integrity=sha256-$(openssl dgst -sha256 -binary templates/playground.yml | base64)
-grep -Fq "/refs/tags/$usage_tag/templates/playground.yml" docs/*.md || {
-  echo "the docs don't include templates/playground.yml from $usage_tag" >&2
-  exit 1
-}
-grep -Fq "integrity: $integrity" docs/*.md || {
-  echo "the docs have another integrity for templates/playground.yml: want $integrity" >&2
-  exit 1
-}
-echo "the docs include templates/playground.yml from $usage_tag"
-integrity=sha256-$(openssl dgst -sha256 -binary templates/review.yml | base64)
-grep -Fq "/refs/tags/$usage_tag/templates/review.yml" docs/*.md || {
-  echo "the docs don't include templates/review.yml from $usage_tag" >&2
-  exit 1
-}
-grep -Fq "integrity: $integrity" docs/*.md || {
-  echo "the docs have another integrity for templates/review.yml: want $integrity" >&2
-  exit 1
-}
-echo "the docs include templates/review.yml from $usage_tag"
+done <<EOF
+$list
+EOF
+
+# action.yml at the root is the action callers use most; it must be among them.
+grep -q "^action$tab$(printf 'action.yml')$tab" <<EOF || { echo "action.yml has no version input" >&2; fail=1; }
+$list
+EOF
+[ "$found" -gt 0 ] || { echo "no version input found" >&2; fail=1; }
+exit "$fail"
 '''
 
 [tasks.build]
