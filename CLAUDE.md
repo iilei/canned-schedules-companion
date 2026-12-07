@@ -259,9 +259,12 @@ talks to a forge lives here.
   `contents: read`) and `templates/editor-kit.yml` (merge request pipelines and the default branch, `changes` on the
   folder and the args file, no token); `action:version` covers both. First released in `v0.3.13`; live-tested on the demo
   repo (the action) and the local GitLab catalog (the template). CI's `editor-kit` job (2026-12-07) runs the action
-  against the newest release on a kit committed in `testdata/editor-kit` (canned-schedules 0.3.9 with that folder's
-  `canned-schedules.args`): it must pass, and fail with `stale.args` (one more state) and with a missing folder. A
-  core bump in `go.mod` doesn't touch it: the job tests the released binary, which builds with the kit's version.
+  against the newest release on a kit committed in `testdata/editor-kit` (canned-schedules 0.3.10 with that folder's
+  `canned-schedules.args`): it must pass, and fail with `stale.args` (one more state) and with a missing folder.
+  **The check builds with the generator it links** and only stamps the kit's version, so a kit written by another core
+  release differs whenever the generator changed (0.3.10 did). The job tests the released action, so a core bump in
+  `go.mod` doesn't touch it; when its `version:` moves to a release on a newer core, write the test kit again with
+  that core in the same PR. Catalogs likewise move their CLI pin, the kit and the companion together.
 - **Minimal token scopes (decided and tested 2026-11-28; the core's "Still open" item):** `docs/permissions.md` holds
   the tables. Tested on GitLab CE 19.4.1 with one project access token per role against every call the components
   make (private project), and on GitHub with a throwaway workflow on the demo repo that called every endpoint once per

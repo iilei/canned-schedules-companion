@@ -1,4 +1,4 @@
-# The flags the committed kit in .editor-support was written with (canned-schedules 0.3.9 editor-kit):
+# The flags the committed kit in .editor-support was written with (canned-schedules 0.3.10 editor-kit):
 # states of their own, so a kit made from the built-in config doesn't match by accident.
 --error-unless-alert-pattern
 (?i)NOTE|TIP
