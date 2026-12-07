@@ -87,6 +87,57 @@ cmp testdata/invalid-name.md "$usage_invalid_dir"/*-issue-11.md
 echo "the action's files are complete"
 '''
 
+[tasks."version:bump"]
+description = "Move every reference to the companion's own release from one version to the next (for the PR that prepares a release), then check it with action:version"
+usage = '''
+arg "<from>" help="The version referenced now, e.g. 0.3.13 (the default of action.yml's version input)"
+arg "<to>" help="The version being prepared, e.g. 0.3.14"
+'''
+run = '''
+set -eu
+from=$usage_from to=$usage_to
+semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+for v in "$from" "$to"; do
+  printf '%s\n' "$v" | grep -Eq "$semver" || { echo "$v: want a release such as 1.2.3, without the v" >&2; exit 2; }
+done
+[ "$from" != "$to" ] || { echo "from and to are the same" >&2; exit 2; }
+have=$(awk '/^  version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' action.yml)
+[ "$have" = "$from" ] || { echo "action.yml installs $have, not $from: nothing changed" >&2; exit 1; }
+re_from=$(printf '%s' "$from" | sed 's/[.]/\\./g')
+
+# 1. The version input's default of every action and GitLab template.
+for f in action.yml */action.yml templates/*.yml; do
+  sed "s/default: \"$re_from\"/default: \"$to\"/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+done
+
+# 2. The docs: the GitLab includes' tag, and the "# vX.Y.Z" comment after a commit pinned in an example.
+for f in docs/*.md; do
+  sed -e "s#/refs/tags/v$re_from/#/refs/tags/v$to/#g" \
+    -e "/uses: iilei\/canned-schedules-companion/s/\# v$re_from\$/# v$to/" "$f" > "$f.tmp" &&
+    mv "$f.tmp" "$f"
+done
+
+# 3. The includes' integrity: the templates changed with their defaults, so each hash is computed again and set on
+#    the integrity line right after the template's include.
+for t in templates/*.yml; do
+  integrity=sha256-$(openssl dgst -sha256 -binary "$t" | base64)
+  for f in docs/*.md; do
+    awk -v url="/refs/tags/v$to/$t" -v integrity="$integrity" '
+      pending && /integrity: sha256-/ { sub(/sha256-[A-Za-z0-9+\/=]+/, integrity) }
+      { pending = index($0, url) > 0; print }
+    ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  done
+done
+
+git --no-pager diff --stat
+left=$(git grep -n -F "$from" -- action.yml '*/action.yml' templates docs || true)
+if [ -n "$left" ]; then
+  echo "still naming $from (check by hand):" >&2
+  printf '%s\n' "$left" >&2
+fi
+mise run action:version "v$to"
+'''
+
 [tasks."action:version"]
 description = "Check that the actions, the GitLab components and the docs name the release they are tagged with"
 usage = '''
