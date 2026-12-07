@@ -11,7 +11,7 @@ branding:
 inputs:
   version:
     description: The canned-schedules-companion release to install. The default is the release this action belongs to.
-    default: "0.3.13"
+    default: "0.3.14"
   dir:
     description: The kit's folder in the repository.
     default: .editor-support

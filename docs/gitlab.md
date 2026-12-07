@@ -22,8 +22,8 @@ inline. GitLab can't start a pipeline from an issue event by itself, so a webhoo
 
    ```yaml
    include:
-     - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.13/templates/issue-preview.yml
-       integrity: sha256-6foxAb+AazlnX1Kr4u0naJmvI1PNtVAtVfrFlnXcMc4=
+     - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.14/templates/issue-preview.yml
+       integrity: sha256-gjqi8uK5+KqXWDXvm6Vj6LcdL8I9MSZeJshnLI4NVQM=
    ```
 
    GitLab rejects the file if it doesn't match `integrity`. Inputs go under `inputs:` of the same entry.
@@ -60,8 +60,8 @@ playground checks as the issue preview does), verifies both with GPG against the
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.13/templates/playground.yml
-    integrity: sha256-HQsIIsvHzv4H8z021DBUEPXCCrsHwTh/3JTqnsuKknM=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.14/templates/playground.yml
+    integrity: sha256-+N4NDsrFTaj6aPCVCz9ti1HuwunOMyZaHM2bDUp28Lc=
     inputs:
       name: Acme schedules
       fork: true
