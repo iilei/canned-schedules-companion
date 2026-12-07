@@ -14,6 +14,8 @@ actionlint = "1.7.12"
 shellcheck = "0.11.0"
 # The documentation site (docs:build); docs/requirements.txt is resolved for this minor.
 python = "3.14"
+# Finds the version inputs by path for version:bump.
+yq = "4.54.3"
 
 [tasks.fmt]
 description = "Format Go code using the configured golangci-lint formatters"
@@ -88,49 +90,63 @@ echo "the action's files are complete"
 '''
 
 [tasks."version:bump"]
-description = "Move every reference to the companion's own release from one version to the next (for the PR that prepares a release), then check it with action:version"
+description = "Move every reference to the companion's own release to a new version (for the PR that prepares a release), then check it with action:version"
 usage = '''
-arg "<from>" help="The version referenced now, e.g. 0.3.13 (the default of action.yml's version input)"
 arg "<to>" help="The version being prepared, e.g. 0.3.14"
 '''
 run = '''
 set -eu
-from=$usage_from to=$usage_to
-semver='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
-for v in "$from" "$to"; do
-  printf '%s\n' "$v" | grep -Eq "$semver" || { echo "$v: want a release such as 1.2.3, without the v" >&2; exit 2; }
-done
-[ "$from" != "$to" ] || { echo "from and to are the same" >&2; exit 2; }
-have=$(awk '/^  version:/ { found = 1 } found && /default:/ { gsub(/"/, "", $2); print $2; exit }' action.yml)
-[ "$have" = "$from" ] || { echo "action.yml installs $have, not $from: nothing changed" >&2; exit 1; }
-re_from=$(printf '%s' "$from" | sed 's/[.]/\\./g')
+to=$usage_to
+printf '%s\n' "$to" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' ||
+  { echo "$to: want a release such as 1.2.3, without the v" >&2; exit 2; }
+from=$(yq '.inputs.version.default' action.yml)
+[ "$from" != "$to" ] || { echo "action.yml installs $to already" >&2; exit 1; }
+echo "moving the companion's own version from $from to $to"
 
-# 1. The version input's default of every action and GitLab template.
-for f in action.yml */action.yml templates/*.yml; do
-  sed "s/default: \"$re_from\"/default: \"$to\"/" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+# 1. The version input's default, found by its path rather than by file name, so an action or GitLab component added
+#    later is covered too: every tracked YAML file whose first document has .inputs.version.default (a composite
+#    action) or .spec.inputs.version.default (a GitLab CI/CD component). yq only finds the line; the line itself is
+#    edited, because yq would rewrite the whole file (it drops blank lines).
+git ls-files -z '*.yml' '*.yaml' | xargs -0 -n 1 sh -c '
+  yq "select(documentIndex == 0) | (.inputs.version.default, .spec.inputs.version.default) | select(tag == \"!!str\")
+    | [filename, line, .] | @tsv" "$0" 2>/dev/null || true
+' | while IFS="$(printf '\t')" read -r file line value; do
+  [ -n "$file" ] || continue
+  [ "$value" = "$from" ] || echo "note: $file:$line installed $value, not $from" >&2
+  re=$(printf '%s' "$value" | sed 's/[.]/\\./g')
+  sed "${line}s/\(default:[[:space:]]*\)\"\{0,1\}$re\"\{0,1\}/\1\"$to\"/" "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+  echo "$file:$line: $value -> $to"
 done
 
-# 2. The docs: the GitLab includes' tag, and the "# vX.Y.Z" comment after a commit pinned in an example.
-for f in docs/*.md; do
-  sed -e "s#/refs/tags/v$re_from/#/refs/tags/v$to/#g" \
-    -e "/uses: iilei\/canned-schedules-companion/s/\# v$re_from\$/# v$to/" "$f" > "$f.tmp" &&
-    mv "$f.tmp" "$f"
+# 2. Every tracked Markdown file except CLAUDE.md (history): the tag of a GitLab include of this repository, and the
+#    "# vX.Y.Z" comment after a commit pinned in a GitHub example.
+release='v[0-9][0-9.]*\(-[0-9A-Za-z.-]*\)\{0,1\}'
+for f in $(git ls-files '*.md' ':!:CLAUDE.md'); do
+  sed -e "s#\(canned-schedules-companion/refs/tags/\)$release/#\1v$to/#g" \
+    -e "/uses: iilei\/canned-schedules-companion/s/\# $release\$/# v$to/" "$f" > "$f.tmp"
+  if cmp -s "$f" "$f.tmp"; then rm "$f.tmp"; else mv "$f.tmp" "$f"; fi
 done
 
-# 3. The includes' integrity: the templates changed with their defaults, so each hash is computed again and set on
-#    the integrity line right after the template's include.
-for t in templates/*.yml; do
-  integrity=sha256-$(openssl dgst -sha256 -binary "$t" | base64)
-  for f in docs/*.md; do
-    awk -v url="/refs/tags/v$to/$t" -v integrity="$integrity" '
-      pending && /integrity: sha256-/ { sub(/sha256-[A-Za-z0-9+\/=]+/, integrity) }
-      { pending = index($0, url) > 0; print }
-    ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-  done
+# 3. The includes' integrity: the integrity line right after an include gets the hash of the file it names, as it is
+#    now (the defaults just changed).
+for f in $(git grep -l -F "canned-schedules-companion/refs/tags/v$to/" -- '*.md'); do
+  awk -v tag="canned-schedules-companion/refs/tags/v$to/" '
+    path != "" && /integrity: sha256-/ {
+      cmd = "openssl dgst -sha256 -binary \"" path "\" | base64"
+      cmd | getline hash
+      close(cmd)
+      sub(/sha256-[A-Za-z0-9+\/=]+/, "sha256-" hash)
+    }
+    {
+      path = ""
+      if (i = index($0, tag)) { path = substr($0, i + length(tag)); sub(/[[:space:]].*$/, "", path) }
+      print
+    }
+  ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 
 git --no-pager diff --stat
-left=$(git grep -n -F "$from" -- action.yml '*/action.yml' templates docs || true)
+left=$(git grep -n -F "$from" -- '*.yml' '*.yaml' '*.md' ':!:CLAUDE.md' ':!:.github/' || true)
 if [ -n "$left" ]; then
   echo "still naming $from (check by hand):" >&2
   printf '%s\n' "$left" >&2

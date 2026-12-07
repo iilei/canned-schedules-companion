@@ -10,12 +10,17 @@ The PR that prepares a release moves every reference to the companion's own vers
 commit:
 
 ```sh
-mise run version:bump 0.3.13 0.3.14   # version defaults, the docs' GitLab includes and their integrity hashes
+mise run version:bump 0.3.14   # version defaults, the docs' GitLab includes and their integrity hashes
 mise run check
 # after the merge, on master:
 git tag -s v0.3.14 -m v0.3.14 && git push origin v0.3.14
 ```
 
-`version:bump` refuses to run when `action.yml` doesn't install `from`, lists anything still naming `from`, and ends
-with `action:version`, the check the release build runs first. It leaves `go.mod` alone: the canned-schedules
-version the companion is built with moves with `go get`.
+`version:bump` reads the current version from `action.yml` and finds the version inputs by their path with yq, not by
+file name: every tracked YAML file whose first document has `.inputs.version.default` (a composite action) or
+`.spec.inputs.version.default` (a GitLab component), so an action or component added later moves too. It edits
+only those lines, since yq would rewrite whole files, and notes any that named another version. In every Markdown
+file but CLAUDE.md it moves the tag of this repository's GitLab includes, recomputes their integrity hashes and
+moves the `# vX.Y.Z` comment after a pinned commit. It lists anything still naming the old version and ends with
+`action:version`, the check the release build runs first. It leaves `go.mod` alone: the canned-schedules version the
+companion is built with moves with `go get`.
