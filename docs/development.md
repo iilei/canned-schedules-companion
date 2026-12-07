@@ -22,5 +22,7 @@ file name: every tracked YAML file whose first document has `.inputs.version.def
 only those lines, since yq would rewrite whole files, and notes any that named another version. In every Markdown
 file but CLAUDE.md it moves the tag of this repository's GitLab includes, recomputes their integrity hashes and
 moves the `# vX.Y.Z` comment after a pinned commit. It lists anything still naming the old version and ends with
-`action:version`, the check the release build runs first. It leaves `go.mod` alone: the canned-schedules version the
+`action:version`, the check the release build runs first. That check finds the same inputs the same way, requires each
+to install the tag's release, and requires every GitLab component to be included in the docs from the tag with its
+current integrity, so a new component without docs fails the release before any draft exists. It leaves `go.mod` alone: the canned-schedules version the
 companion is built with moves with `go get`.
