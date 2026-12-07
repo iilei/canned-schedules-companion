@@ -1,8 +1,9 @@
 # Checks the catalog's committed editor kit (.editor-support): it must be the kit canned-schedules editor-kit writes
 # for the catalog's flags, so editors color the states the catalog checks with. Runs in merge request pipelines and on
 # the default branch when the kit or the args file changes, and fails with the files that differ and how to write
-# the kit again. The kit is built with the version it names, so only a changed config shows. Reads files only: no
-# token, no API calls.
+# the kit again. The kit is built with the generator of the canned-schedules release this companion links and stamped
+# with the version the kit names: a changed config shows, and so does a kit written by a release whose generator
+# differs. Reads files only: no token, no API calls.
 spec:
   description: Checks that the catalog's committed editor kit matches its flags.
   inputs:
