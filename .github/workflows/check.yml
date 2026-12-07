@@ -75,7 +75,7 @@ jobs:
         uses: ./
         with:
           body-file: testdata/office-hours.md
-          version: 0.2.0 # The newest release; action.yml's default may name the one being prepared.
+          version: 0.3.14 # The newest release; action.yml's default may name the one being prepared.
           issue: 11
           args: |
             # Skipped, like the blank line below.
@@ -89,7 +89,7 @@ jobs:
         uses: ./
         with:
           body-file: testdata/invalid-name.md
-          version: 0.2.0 # The newest release; action.yml's default may name the one being prepared.
+          version: 0.3.14 # The newest release; action.yml's default may name the one being prepared.
           issue: 11
           dry-run: true
 
@@ -123,7 +123,7 @@ jobs:
       - id: build
         uses: ./playground
         with:
-          version: 0.3.2 # The newest release; the action's default may name the one being prepared.
+          version: 0.3.14 # The newest release; the action's default may name the one being prepared.
           branch: main
           catalog-dir: no-catalog-here
           args-file: testdata/playground.args
@@ -138,7 +138,7 @@ jobs:
             and .propose.update.prefill == false and .catalog.names == []
             and .args == ["--error-unless-alert-pattern", "(?i)NOTE|TIP"]' "$SITE_DIR/site.json"
 
-  # The editor-kit action against the newest release, on a kit committed in testdata (canned-schedules 0.3.9 with
+  # The editor-kit action against the newest release, on a kit committed in testdata (canned-schedules 0.3.10 with
   # testdata/editor-kit/canned-schedules.args): it must pass with those flags, and fail when the flags name another
   # state or the folder is missing (the exit codes, 1 and 2, are the binary's and tested there).
   editor-kit:
@@ -153,7 +153,7 @@ jobs:
 
       - uses: ./editor-kit
         with:
-          version: 0.3.13 # The newest release; the action's default may name the one being prepared.
+          version: 0.3.14 # The newest release; the action's default may name the one being prepared.
           dir: testdata/editor-kit/.editor-support
           args-file: testdata/editor-kit/canned-schedules.args
 
@@ -161,7 +161,7 @@ jobs:
         continue-on-error: true
         uses: ./editor-kit
         with:
-          version: 0.3.13
+          version: 0.3.14
           dir: testdata/editor-kit/.editor-support
           args-file: testdata/editor-kit/stale.args
 
@@ -169,7 +169,7 @@ jobs:
         continue-on-error: true
         uses: ./editor-kit
         with:
-          version: 0.3.13
+          version: 0.3.14
           dir: testdata/editor-kit/no-such-dir
           args-file: testdata/editor-kit/canned-schedules.args
 

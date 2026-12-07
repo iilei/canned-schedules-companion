@@ -1,8 +1,20 @@
 {
-  "comment": "canned-schedules 0.3.9, config sha256:f097342f65c47a6f723944020d66322cab1b975f7ff3c521ee57c0153427c4e0",
+  "comment": "canned-schedules 0.3.10, config sha256:f097342f65c47a6f723944020d66322cab1b975f7ff3c521ee57c0153427c4e0",
   "scopeName": "markdown.canned-schedule.injection",
   "injectionSelector": "L:text.html.markdown -markup.fenced_code -markup.raw -comment",
   "repository": {
+    "bad-item": {
+      "comment": "a STATE block holds ranges only",
+      "match": "(?:^|\\G)[ \\t\\x{00A0}]*([-*+])[ \\t\\x{00A0}]+(.*\\S)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.begin.markdown"
+        },
+        "2": {
+          "name": "invalid.illegal.range-item.canned-schedule"
+        }
+      }
+    },
     "code-span": {
       "name": "markup.inline.raw.string.markdown",
       "match": "(`+)(?!`)(.+?)(?<!`)(\\1)(?!`)",
@@ -12,6 +24,46 @@
         },
         "3": {
           "name": "punctuation.definition.raw.markdown"
+        }
+      }
+    },
+    "loose-range-item": {
+      "comment": "an item shaped like a range but broken: the broken part is marked",
+      "name": "meta.time-range.canned-schedule",
+      "match": "(?:^|\\G)[ \\t\\x{00A0}]*([-*+])[ \\t\\x{00A0}]+(`[^`]*`|[0-9][^`\\s]*)(?:[ \\t\\x{00A0}]+(to)[ \\t\\x{00A0}]+|[ \\t\\x{00A0}]*(.*?)[ \\t\\x{00A0}]*)(`[^`]*`|[0-9][^`\\s]*)(?:([ \\t\\x{00A0}].*)|(\\S.*))?$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.begin.markdown"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#range-time"
+            }
+          ]
+        },
+        "3": {
+          "name": "keyword.operator.range.canned-schedule"
+        },
+        "4": {
+          "name": "invalid.illegal.separator.canned-schedule"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#range-time"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#weekday"
+            }
+          ]
+        },
+        "7": {
+          "name": "invalid.illegal.separator.canned-schedule"
         }
       }
     },
@@ -73,6 +125,33 @@
           ]
         }
       }
+    },
+    "range-time": {
+      "patterns": [
+        {
+          "match": "(`)([^`]*)(`)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.raw.markdown"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#time"
+                }
+              ]
+            },
+            "3": {
+              "name": "punctuation.definition.raw.markdown"
+            }
+          }
+        },
+        {
+          "comment": "times are code spans",
+          "name": "invalid.illegal.missing-backticks.canned-schedule",
+          "match": "\\S+"
+        }
+      ]
     },
     "schedule-base": {
       "name": "meta.directive.schedule-base.canned-schedule",
@@ -191,6 +270,12 @@
       "patterns": [
         {
           "include": "#range-item"
+        },
+        {
+          "include": "#loose-range-item"
+        },
+        {
+          "include": "#bad-item"
         },
         {
           "include": "#code-span"
