@@ -176,7 +176,7 @@ talks to a forge lives here.
   - **The review** (`--issue-label`, the wrappers' default now `Schedule ready`) reads each labelled issue's seal
     state through `Comments` (marker prefix `seal.Prefix`) and matches only the sealed digest.
   - **Wrappers:** one input, `sealed-label` (default `Schedule ready`), turns on both `--ready` and
-    `--sealed-label`; empty keeps the v0.4.0 behaviour. CI's action job sets it empty until a release has `--ready`.
+    `--sealed-label`; empty keeps the v0.4.0 behaviour. CI's action jobs run v0.5.0 with the seal on.
   - **Forge clients** gained `Comments` (marked, by author), `Comment` (always a new one), `DescriptionEdits`; the
     GitHub client's `doURL` reaches GraphQL (`/graphql`, or `/api/graphql` beside `/api/v3`).
 - **`publish fetch` (implemented 2026-11-22, step 3's forge part, read-only):** `forge.Merged` from each client's
@@ -465,10 +465,10 @@ a release has the direct links, then drops it.
 
 ### Phase 2: the Ready seal
 
-Built 2026-12-13, see "The Ready seal" under Decisions. Still to do: the core's issue templates end in `- [ ] Ready`;
-a live check on the local GitLab and on `canned-schedules-demo` (GitHub's GraphQL edit history with the workflow
-token); the freeze before a version change and the version check of a seal from before it (as under "Ideas"); CI's
-action job drops `sealed-label: ""` once a release has `--ready`.
+Built 2026-12-13 and released in v0.5.0, see "The Ready seal" under Decisions; the core's issue templates end in
+`- [ ] Ready` (core #156), and the local GitLab passed a live check. Still to do: a live check on
+`canned-schedules-demo` (GitHub's GraphQL edit history with the workflow token); the freeze before a version change
+and the version check of a seal from before it (as under "Ideas").
 
 ### Example issue links
 
@@ -577,4 +577,5 @@ them into new-issue links, the title the example's name, the description its can
 - `internal/forge`: what the forge clients share.
 - `internal/forge/github`: the only code that talks to GitHub.
 - `internal/forge/gitlab`: the only code that talks to GitLab.
-- `testdata/`: proposal inputs (`office-hours.md` is the core's GitLab issue template).
+- `testdata/`: proposal inputs (`office-hours.md` is an earlier version of the core's GitLab issue template, ending in
+  a ticked Ready box so the issue preview shows its next step with the seal on).

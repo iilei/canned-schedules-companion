@@ -54,3 +54,5 @@ The full syntax reference is at the end of this request.
 > time of a range is excluded. Write each weekday at most once per range.
 >
 > **Overlaps:** later ranges win where they overlap earlier ones.
+
+- [x] Ready
