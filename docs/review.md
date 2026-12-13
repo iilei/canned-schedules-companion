@@ -39,8 +39,8 @@ default `--author` is `github-actions[bot]`, on GitLab the token's user.
 | `--head-sha sha`  | the commit the review is for (`$CI_COMMIT_SHA`)                                  |
 | `--label name`    | added when every schedule is valid, removed otherwise                            |
 | `--retitle`       | name the merge request after its schedules while it has the default title        |
-| `--issue-label`   | link the open issues with this label that hold the same schedule (see below)     |
-| `--preview-author`| the issue preview's login, whose comments vouch for an issue (default `--author`)|
+| `--issue-label`   | link the open issues with this label that sealed the same schedule (see below)   |
+| `--preview-author`| the issue preview's login, whose seal comments count (default `--author`)        |
 | `--token-env`     | the variable with the token (default `GITHUB_TOKEN` or `GITLAB_TOKEN`)           |
 | `--api-url`       | the REST API (default github.com's or gitlab.com's)                              |
 | `--author`        | only this login's comments count as the step's own                               |
@@ -61,11 +61,13 @@ include:
 
 A schedule proposed in an issue reaches the catalog through a merge request its author opens (see the issue
 preview's [next step](preview.md#the-next-step-a-merge-request-from-the-authors-own-account)). With `--issue-label`
-(the label the issue preview sets on issues with a valid schedule), `review post` finds the issue each valid file
-comes from: an open issue with the label whose preview comment, by `--preview-author`, carries the same digest of the
-canonical form. Prose in the issue doesn't matter; the schedule does.
+(the issue preview's `--sealed-label`, `Schedule ready` in the wrappers), `review post` finds the issue each valid
+file comes from: an open issue with the label whose [seal](preview.md#the-ready-seal), by `--preview-author`, is the
+same digest of the canonical form. Only a sealed schedule counts, as it was when Ready was ticked: an edit after the
+seal doesn't change what a merge request has to match, and an issue whose Ready box was unticked matches nothing.
+Prose in the issue doesn't matter; the schedule does.
 
-- **One issue holds the schedule:** a note on the merge request ("`schedules/night-shift.canned-schedule.md` is the
+- **One issue sealed the schedule:** a note on the merge request ("`schedules/night-shift.canned-schedule.md` is the
   schedule of #12, opened by @alice"), a note on the issue ("Proposed in !34 by @bob"), and a block at the end of
   the merge request's description that the forge reads to close the issue on merge:
 
@@ -74,10 +76,10 @@ canonical form. Prose in the issue doesn't matter; the schedule does.
   Closes #12
   ```
 
-- **Several issues hold it:** the note lists them all and the merge closes none; nobody can tell which one it
+- **Several issues sealed it:** the note lists them all and the merge closes none; nobody can tell which one it
   answers.
 - **None:** nothing is written. A merge request without an issue is fine.
-- **The schedule changes later** and no issue holds it any more: the note says so and the block is removed, so the
+- **The schedule changes later** and no issue sealed it: the note says so and the block is removed, so the
   merge closes nothing. Text the author wrote in the description stays.
 
 Every note is written only when it changed. At most 200 labelled issues are read, two requests each on GitLab.

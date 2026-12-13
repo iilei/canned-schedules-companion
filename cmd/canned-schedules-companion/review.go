@@ -43,6 +43,7 @@ type reviewForge interface {
 	SetMergeRequestTitle(ctx context.Context, repo string, number int, title string) error
 	SetMergeRequestDescription(ctx context.Context, repo string, number int, description string) error
 	IssuesWithLabel(ctx context.Context, repo, label string, limit int) ([]forge.IssueRef, error)
+	Comments(ctx context.Context, repo string, issue int, author, marker string) ([]forge.Comment, error)
 }
 
 // mergeRequestClient is what the merge request steps (review post, publish fetch) need from a forge.
@@ -402,11 +403,11 @@ func parseReviewPost(args []string, stderr io.Writer) (*reviewFlags, string, err
 		"",
 		"added when every schedule is valid, removed otherwise (empty: leave labels alone)",
 	)
-	fs.StringVar(&f.issueLabel, "issue-label", "", "the label the issue preview sets on issues with a valid "+
-		"schedule: the issues searched for the schedules of this merge request, which is then linked to them and "+
-		"closes them on merge (empty: link no issues)")
-	fs.StringVar(&f.previewAuthor, "preview-author", "", "the login the issue preview posts as, whose comments "+
-		"vouch for an issue's schedule (default: --author)")
+	fs.StringVar(&f.issueLabel, "issue-label", "", "the label the issue preview sets on sealed issues "+
+		"(its --sealed-label): their seals are searched for the schedules of this merge request, which is then "+
+		"linked to them and closes them on merge (empty: link no issues)")
+	fs.StringVar(&f.previewAuthor, "preview-author", "", "the login the issue preview posts as, whose seal "+
+		"comments count (default: --author)")
 	fs.BoolVar(&f.retitle, "retitle", false, "name the merge request after its schedules while it has the web "+
 		"editor's default title")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "read and say what would change, but write nothing")

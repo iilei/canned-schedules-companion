@@ -43,12 +43,22 @@ type IssueRef struct {
 	Number int
 }
 
-// Issue is what a step reads from an issue: its text and its labels.
+// Issue is what a step reads from an issue: its text, who opened it and its labels.
 type Issue struct {
 	// Body is the description as the forge stores it.
 	Body string
+	// Author is the login that opened the issue.
+	Author string
 	// Labels are the label names.
 	Labels []string
+}
+
+// Comment is a comment on an issue, as a step lists its own.
+type Comment struct {
+	// Body is the comment's text.
+	Body string
+	// URL is the comment's page.
+	URL string
 }
 
 // Upsert describes one comment to keep up to date.

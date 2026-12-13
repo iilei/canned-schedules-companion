@@ -157,6 +157,28 @@ talks to a forge lives here.
   - **Promotion is gone** (`promote prepare`/`open`, `internal/promote`, both wrappers, `docs/promote.md`, the
     forge clients' `BranchExists`, `File`, `CommitFile`, `OpenRequest`), without a deprecation release; the release
     notes of the minor that ships this say so first.
+- **The Ready seal (built 2026-12-13, phase 2 of the plan below; the user's choices: names from the forge's
+  history, the next step only after Ready, the freeze later, the review on sealed issues only):**
+  - **`internal/seal`** (pure): `Ready(body)` (a top-level `- [x] Ready` outside code fences, the first box decides),
+    the comment markers `<!-- canned-schedules:seal|unseal|after-seal sha256:… -->`, `Current` (the state from the
+    bot's comments, oldest first), `Decide` (seal, unseal, after-seal once per new digest, or nothing), `NewPeople`
+    and the texts (`Comment`, `UnsealComment`, `AfterSealComment`; only the actor is @-mentioned, the others in
+    backticks).
+  - **`preview render --ready`:** a valid schedule's next step waits for the tick; until then the comment asks for it
+    (or for the line). `ready` is part of the stamp. The canonical digest stays in the comment either way.
+  - **`preview post --sealed-label`:** after the comment and the label, the bot's seal comments (by `--author`)
+    decide; every seal comment is new and never edited (the record). The sealed label follows the state. People come
+    from the forge, not from recording runs: `forge.Issue.Author`, `DescriptionEdits` (GitLab system notes "changed
+    the description" and "marked the checklist item …"/"marked the task …", only `system: true`; GitHub GraphQL
+    `userContentEdits(last: 100)`, sorted by `editedAt`, a deleted editor as ""). The actor is the newest edit's
+    author. The readable version is the stamp's tool, `coreVersion()`, `schema-version` from `schedule.json` and the
+    stamp's options digest.
+  - **The review** (`--issue-label`, the wrappers' default now `Schedule ready`) reads each labelled issue's seal
+    state through `Comments` (marker prefix `seal.Prefix`) and matches only the sealed digest.
+  - **Wrappers:** one input, `sealed-label` (default `Schedule ready`), turns on both `--ready` and
+    `--sealed-label`; empty keeps the v0.4.0 behaviour. CI's action job sets it empty until a release has `--ready`.
+  - **Forge clients** gained `Comments` (marked, by author), `Comment` (always a new one), `DescriptionEdits`; the
+    GitHub client's `doURL` reaches GraphQL (`/graphql`, or `/api/graphql` beside `/api/v3`).
 - **`publish fetch` (implemented 2026-11-22, step 3's forge part, read-only):** `forge.Merged` from each client's
   `MergedRequest(repo, sha)`: GitLab `repository/commits/:sha/merge_requests`, matching a merged one whose
   `merge_commit_sha`, `squash_commit_sha` or head `sha` (fast-forward) is the commit, `merge_user` before the
@@ -443,9 +465,10 @@ a release has the direct links, then drops it.
 
 ### Phase 2: the Ready seal
 
-As under "Ideas", with the canonical form's digest as the seal (decided 2026-12-13, not the JSON's): the template's
-`- [ ] Ready`, the seal comment with the names and the readable version, a bot label for sealed issues so the review
-searches only those, the freeze before a version change, recording runs never cancelled.
+Built 2026-12-13, see "The Ready seal" under Decisions. Still to do: the core's issue templates end in `- [ ] Ready`;
+a live check on the local GitLab and on `canned-schedules-demo` (GitHub's GraphQL edit history with the workflow
+token); the freeze before a version change and the version check of a seal from before it (as under "Ideas"); CI's
+action job drops `sealed-label: ""` once a release has `--ready`.
 
 ### Example issue links
 

@@ -39,6 +39,9 @@ const (
 	ActionUpdate = forge.ActionUpdate
 )
 
+// fieldBody is the JSON field of a comment's or a pull request's text.
+const fieldBody = "body"
+
 var errRepo = errors.New("want OWNER/REPO")
 
 // Client calls the REST API with one token.
@@ -96,7 +99,7 @@ func (c *Client) UpsertComment(ctx context.Context, u *Upsert) (*Plan, error) {
 		return plan, nil
 	}
 
-	payload := map[string]string{"body": u.Body}
+	payload := map[string]string{fieldBody: u.Body}
 
 	var got comment
 
@@ -122,7 +125,7 @@ func (c *Client) UpsertComment(ctx context.Context, u *Upsert) (*Plan, error) {
 	return plan, nil
 }
 
-// Issue reads the issue's body and labels.
+// Issue reads the issue's body, author and labels.
 func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issue, error) {
 	base, err := repoPath(repo)
 	if err != nil {
@@ -130,6 +133,9 @@ func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issu
 	}
 
 	var got struct {
+		User struct {
+			Login string `json:"login"`
+		} `json:"user"`
 		Body   string `json:"body"`
 		Labels []struct {
 			Name string `json:"name"`
@@ -140,7 +146,7 @@ func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issu
 		return nil, err
 	}
 
-	out := &forge.Issue{Body: got.Body}
+	out := &forge.Issue{Body: got.Body, Author: got.User.Login}
 	for _, l := range got.Labels {
 		out.Labels = append(out.Labels, l.Name)
 	}
@@ -238,7 +244,13 @@ func (c *Client) SetMergeRequestDescription(ctx context.Context, repo string, nu
 		return err
 	}
 
-	return c.do(ctx, http.MethodPatch, base+"/pulls/"+strconv.Itoa(number), map[string]string{"body": description}, nil)
+	return c.do(
+		ctx,
+		http.MethodPatch,
+		base+"/pulls/"+strconv.Itoa(number),
+		map[string]string{fieldBody: description},
+		nil,
+	)
 }
 
 // IssuesWithLabel lists the repository's open issues that have label, oldest first, at most limit of them. The
@@ -318,6 +330,11 @@ func (c *Client) marked(ctx context.Context, base string, u *Upsert) ([]comment,
 }
 
 func (c *Client) do(ctx context.Context, method, path string, payload, out any) error {
+	return c.doURL(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, payload, out)
+}
+
+// doURL is do with a full address, for the GraphQL endpoint beside the REST API.
+func (c *Client) doURL(ctx context.Context, method, address string, payload, out any) error {
 	var body io.Reader
 
 	if payload != nil {
@@ -332,7 +349,7 @@ func (c *Client) do(ctx context.Context, method, path string, payload, out any) 
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, body)
+	req, err := http.NewRequestWithContext(ctx, method, address, body)
 	if err != nil {
 		return err
 	}

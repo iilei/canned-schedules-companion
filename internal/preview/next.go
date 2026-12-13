@@ -13,6 +13,7 @@ import (
 	cs "github.com/iilei/canned-schedules"
 
 	"github.com/iilei/canned-schedules-companion/internal/playground"
+	"github.com/iilei/canned-schedules-companion/internal/seal"
 )
 
 // CanonicalMarker starts the comment's second line for a valid schedule: the digest of its canonical form,
@@ -155,4 +156,21 @@ func (n *Next) key(r *cs.Result) []string {
 	file := cs.FileName(r.Output.Name)
 
 	return []string{n.Targets.Create, n.Targets.Edit, n.CatalogDir, strconv.FormatBool(n.Exists(file))}
+}
+
+// readyHint is what a valid schedule's comment says in place of the next step while the issue's Ready box isn't
+// ticked, or "" once it is.
+func readyHint(body string) string {
+	box, ticked := seal.Ready(body)
+
+	switch {
+	case ticked:
+		return ""
+	case box:
+		return "\n**Next step:** when the schedule is done, tick **Ready** at the end of the issue. That seals the " +
+			"schedule, names everyone who worked on it, and shows how to propose it.\n"
+	default:
+		return "\n**Next step:** when the schedule is done, add the line `- [x] Ready` at the end of the issue. That " +
+			"seals the schedule, names everyone who worked on it, and shows how to propose it.\n"
+	}
 }

@@ -85,7 +85,7 @@ func Closing(ms []Match) []int {
 
 // LinkNote is the note on a merge request about the issues its schedules come from. hadNote says whether the request
 // has one already: without matches, a request that never had one gets none (""), one that had gets a note saying
-// that no issue holds its schedules any more.
+// that no issue has sealed its schedules any more.
 func LinkNote(forge string, ms []Match, hadNote bool) string {
 	if len(ms) == 0 && !hadNote {
 		return ""
@@ -96,7 +96,7 @@ func LinkNote(forge string, ms []Match, hadNote bool) string {
 	b.WriteString(LinkMarker + "-->\n")
 
 	if len(ms) == 0 {
-		b.WriteString("No open issue holds the schedules of this " + request(forge) + " (any more).\n")
+		b.WriteString("No open issue has sealed the schedules of this " + request(forge) + " (any more).\n")
 
 		return b.String()
 	}

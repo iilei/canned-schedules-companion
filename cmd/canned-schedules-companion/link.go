@@ -7,15 +7,15 @@ import (
 	"strings"
 
 	"github.com/iilei/canned-schedules-companion/internal/forge"
-	"github.com/iilei/canned-schedules-companion/internal/preview"
 	"github.com/iilei/canned-schedules-companion/internal/review"
+	"github.com/iilei/canned-schedules-companion/internal/seal"
 )
 
 // maxCandidates caps how many labelled issues the review reads when it links issues: two requests each.
 const maxCandidates = 200
 
-// linkIssues ties a merge request to the issues its schedules come from: the open issues with --issue-label whose
-// preview comment (by --preview-author) vouches for the same canonical form. It keeps a note on the request naming
+// linkIssues ties a merge request to the issues its schedules come from: the open issues with --issue-label (the
+// sealed label) whose seal (by --preview-author) is the same canonical form. It keeps a note on the request naming
 // them, a note on each issue the request answers alone, and the "Closes #N" block at the end of the request's
 // description, so the forge closes those issues on merge. Nothing is written when nothing changed.
 func linkIssues(ctx context.Context, c reviewForge, f *reviewFlags, mr *forge.MergeRequest, proposed []review.Proposed,
@@ -59,8 +59,9 @@ func linkIssues(ctx context.Context, c reviewForge, f *reviewFlags, mr *forge.Me
 	return nil
 }
 
-// candidateIssues reads the canonical digest from the preview comment of each labelled open issue. Without a
-// proposed file there is nothing to look for, so no issue is read.
+// candidateIssues reads the sealed digest of each labelled open issue from the issue preview's seal comments: only
+// a schedule someone marked Ready counts, as it was then, whatever the issue says now. Without a proposed file there
+// is nothing to look for, so no issue is read.
 func candidateIssues(ctx context.Context, c reviewForge, f *reviewFlags, proposed []review.Proposed,
 ) ([]review.Candidate, error) {
 	if len(proposed) == 0 {
@@ -80,14 +81,20 @@ func candidateIssues(ctx context.Context, c reviewForge, f *reviewFlags, propose
 	out := make([]review.Candidate, 0, len(refs))
 
 	for _, ref := range refs {
-		plan, err := c.UpsertNote(ctx, &forge.Upsert{
-			Repo: f.repo, Issue: ref.Number, Marker: preview.Marker, Author: author, DryRun: true,
-		})
+		comments, err := c.Comments(ctx, f.repo, ref.Number, author, seal.Prefix)
 		if err != nil {
 			return nil, err
 		}
 
-		if digest, ok := preview.ParseCanonical(plan.Existing); ok {
+		var records []seal.Record
+
+		for _, cm := range comments {
+			if r, ok := seal.Parse(cm.Body); ok {
+				records = append(records, r)
+			}
+		}
+
+		if digest := seal.Current(records).Sealed; digest != "" {
 			out = append(out, review.Candidate{Issue: ref.Number, Author: ref.Author, Canonical: digest})
 		}
 	}

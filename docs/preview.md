@@ -66,6 +66,13 @@ canned-schedules-companion preview render \
 `--forge` and `--fiddle-link-base-uri` exclude each other. The public preflight page is no fallback: it has no
 `site.json`, so no Propose button, and it runs the newest canned-schedules rather than your catalog's version.
 
+### Waiting for Ready
+
+With `--ready`, a valid schedule's next step waits until the issue's **Ready box** is ticked: a top-level task list
+item that reads exactly `- [x] Ready` (outside code). Until then, the comment asks for the tick, or for the line when
+the issue has no box. The digest of the canonical form is in the comment either way. `preview post --sealed-label`
+does the rest (see [the Ready seal](#the-ready-seal)).
+
 ### The playground's flags and lock
 
 The link also carries the run's options, so the playground checks the schedule as the run did:
@@ -111,15 +118,16 @@ Text without a schedule directive (one only shown in backticks or a code block d
 `preview render` exits 0 and writes a short notice as the comment, and `preview post` posts it (without links) only over an earlier
 comment, when the schedule was edited away, and removes the label. An issue that never held a schedule gets nothing.
 
-| Flag               | Meaning                                                                         |
-| ------------------ | ------------------------------------------------------------------------------- |
-| `--link label=URL` | a link under the comment, e.g. to an uploaded artifact (repeatable, https only) |
-| `--note text`      | text in parentheses after the links                                             |
-| `--label name`     | added to the issue when the schedule is valid, removed when it isn't            |
-| `--author login`   | whose comments count as the step's own (locally: your login)                    |
-| `--token-env NAME` | the variable holding the token (default `GITHUB_TOKEN` or `GITLAB_TOKEN`)       |
-| `--api-url URL`    | the REST API, for self-hosted forges (default: github.com's or gitlab.com's)    |
-| `--dry-run`        | read the comments and say what would change, but write nothing                  |
+| Flag                  | Meaning                                                                         |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `--link label=URL`    | a link under the comment, e.g. to an uploaded artifact (repeatable, https only) |
+| `--note text`         | text in parentheses after the links                                             |
+| `--label name`        | added to the issue when the schedule is valid, removed when it isn't            |
+| `--sealed-label name` | the Ready seal: seals on the tick and keeps this label on sealed issues (below) |
+| `--author login`      | whose comments count as the step's own (locally: your login)                    |
+| `--token-env NAME`    | the variable holding the token (default `GITHUB_TOKEN` or `GITLAB_TOKEN`)       |
+| `--api-url URL`       | the REST API, for self-hosted forges (default: github.com's or gitlab.com's)    |
+| `--dry-run`           | read the comments and say what would change, but write nothing                  |
 
 A comment longer than GitHub's 65,536 characters becomes a short notice plus the links. The token needs only the
 `issues: write` permission (labels included). Locally:
@@ -128,6 +136,31 @@ A comment longer than GitHub's 65,536 characters becomes a short notice plus the
 GITHUB_TOKEN=$(gh auth token) canned-schedules-companion preview post --forge github \
   --repo you/catalog --issue 12 --author you --dry-run canned-schedule-preview
 ```
+
+### The Ready seal
+
+"Ready" means the authors are done: ticking the box **seals** the schedule. With `--sealed-label` (render with
+`--ready`), `preview post` compares the issue's Ready box with its own earlier seal comments and writes a new comment
+when something changed. It never edits one, so the issue keeps the record:
+
+- **Ticked while the issue holds a valid schedule:** a seal. It names the digest of the canonical form (prose may
+  still change, the schedule may not), who opened the issue, who edited it, who ticked Ready, and what checked it, in
+  words: `canned-schedules-companion 0.4.1 (canned-schedules 0.3.10), schema 2026-11-18, options sha256:…`. Only the
+  person who ticked is mentioned; the others are named without a notification. The issue gets the sealed label,
+  which the [review](review.md#linking-issues) searches.
+- **The schedule changes while Ready stays ticked:** a comment that the change comes after the seal and isn't part of
+  it, mentioning who made it. The seal still stands, and a merge request has to match it. Once per change; editing
+  the schedule back is fine.
+- **Unticked:** the seal ends, with a comment mentioning who unticked it, and the label goes. Tick it again to seal
+  the schedule as it is then.
+
+The names come from the forge's own history, not from the bot: on GitLab its system notes ("changed the
+description", "marked the checklist item **Ready** as completed"), on GitHub the issue's edit history
+(`userContentEdits`, read through GraphQL with the same token). So nothing is recorded per event, and a run that
+gives way to a newer one loses nothing. The person who ticked is the author of the newest edit.
+
+The wrappers turn the seal on with their `sealed-label` input (default `Schedule ready`); an empty value shows the
+next step at once, as before.
 
 ### On GitLab
 
