@@ -103,7 +103,7 @@ func TestCurrentAndDecide(t *testing.T) {
 	}
 
 	// An invalid schedule after the seal is flagged once, like any other change.
-	flagged, _ := seal.Parse(seal.AfterSealComment(digestA, "", seal.NewPeople("bob", nil)))
+	flagged, _ := seal.Parse(seal.AfterSealComment(digestA, "", seal.NewPeople("bob", nil), "merge request"))
 	if got := seal.Decide(seal.Current([]seal.Record{{seal.KindSeal, digestA}, flagged}), true, ""); got != seal.None {
 		t.Errorf("an invalid schedule flagged once is flagged again: %v", got)
 	}
@@ -155,12 +155,26 @@ func TestComments(t *testing.T) {
 		t.Errorf("unseal: %s", u)
 	}
 
-	if a := seal.AfterSealComment(digestA, digestB, p); !strings.HasPrefix(a, seal.Marker(seal.KindAfterSeal,
-		digestB)) || !strings.Contains(a, "@carol edited the issue after Ready was ticked") {
+	if a := seal.AfterSealComment(digestA, digestB, p, "pull request"); !strings.HasPrefix(
+		a,
+		seal.Marker(
+			seal.KindAfterSeal,
+			digestB,
+		),
+	) || !strings.Contains(a, "@carol edited the issue after Ready was ticked") ||
+		!strings.Contains(a, "the one a pull request has to match") {
 		t.Errorf("after seal: %s", a)
 	}
 
-	if a := seal.AfterSealComment(digestA, "", p); !strings.Contains(a, "now holds no valid schedule") {
+	if a := seal.AfterSealComment(
+		digestA,
+		"",
+		p,
+		"merge request",
+	); !strings.Contains(
+		a,
+		"now holds no valid schedule",
+	) {
 		t.Errorf("after seal, invalid: %s", a)
 	}
 }

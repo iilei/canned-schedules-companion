@@ -267,8 +267,8 @@ func UnsealComment(sealed string, p People) string {
 }
 
 // AfterSealComment flags an edit that changed the sealed schedule (digest "" when the issue holds no valid schedule
-// any more), mentioning who made it.
-func AfterSealComment(sealed, digest string, p People) string {
+// any more), mentioning who made it. mergeRequest is the forge's word for one ("merge request", "pull request").
+func AfterSealComment(sealed, digest string, p People, mergeRequest string) string {
 	now := "a different schedule (`" + digest + "`)"
 	if digest == "" {
 		now = "no valid schedule"
@@ -276,7 +276,7 @@ func AfterSealComment(sealed, digest string, p People) string {
 
 	return Marker(KindAfterSeal, flagKey(digest)) + "\n" + "**Changed after the seal:** @" + p.Actor +
 		" edited the issue after Ready was ticked, and it now holds " + now + ". The change isn't part of the " +
-		"sealed schedule (`" + sealed + "`), which is still the one a merge request has to match. To seal the " +
+		"sealed schedule (`" + sealed + "`), which is still the one a " + mergeRequest + " has to match. To seal the " +
 		"change, untick Ready, then tick it again.\n"
 }
 
