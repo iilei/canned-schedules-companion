@@ -125,13 +125,17 @@ changelog:
       - '^chore(\(.+\))?:'
       - Merge pull request
       - Merge branch
+  # A breaking change (feat!:, fix!:, …) comes first, so the release notes lead with what a user must change.
   groups:
-    - title: Features
-      regexp: '^.*?feat(\([[:word:]]+\))??!?:.+$'
+    - title: 'Breaking changes'
+      regexp: '^.*?[[:word:]]+(\([[:word:]]+\))??!:.+$'
       order: 0
-    - title: 'Bug fixes'
-      regexp: '^.*?fix(\([[:word:]]+\))??!?:.+$'
+    - title: Features
+      regexp: '^.*?feat(\([[:word:]]+\))??:.+$'
       order: 1
+    - title: 'Bug fixes'
+      regexp: '^.*?fix(\([[:word:]]+\))??:.+$'
+      order: 2
     - title: Others
       order: 999
 
