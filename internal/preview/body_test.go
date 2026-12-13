@@ -129,3 +129,24 @@ func TestUploadName(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// TestBodyPlacesTheWeek: the week replaces Render's placeholder, so the next step under it stays last; without an
+// image (and on GitHub) the placeholder goes.
+func TestBodyPlacesTheWeek(t *testing.T) {
+	comment := []byte(head + "\n</details>\n" + preview.WeekPlaceholder + "\n**Next step:** go\n")
+
+	got, err := preview.GitLabBody(comment, "/uploads/w.svg", nil, "", preview.GitLabMaxBody)
+	if want := head + "\n</details>\n\n![Week as SVG](/uploads/w.svg)\n\n**Next step:** go\n"; err != nil ||
+		got != want {
+		t.Errorf("GitLab: got %q, %v", got, err)
+	}
+
+	for _, f := range []func() (string, error){
+		func() (string, error) { return preview.GitLabBody(comment, "", nil, "", preview.GitLabMaxBody) },
+		func() (string, error) { return preview.Body(comment, nil, "", preview.GitHubMaxBody) },
+	} {
+		if got, err := f(); err != nil || got != head+"\n</details>\n\n**Next step:** go\n" {
+			t.Errorf("without an image: got %q, %v", got, err)
+		}
+	}
+}

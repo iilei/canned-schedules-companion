@@ -11,6 +11,10 @@ import (
 	cs "github.com/iilei/canned-schedules"
 )
 
+// WeekPlaceholder marks where the forge step puts the week, under the preview and above the next step; the step
+// removes it when there is no image to show.
+const WeekPlaceholder = "<!-- canned-schedules:week -->\n"
+
 // File names in the output directory, the same as the consumer example's schedule:check task.
 const (
 	ReportMarkdown = "report.md"
@@ -150,7 +154,7 @@ func comment(stamp Stamp, canonical string, report, text []byte) []byte {
 		f := Fence(string(text))
 		b.WriteString("\n<details open><summary>Preview</summary>\n\n" + f + "text\n")
 		b.Write(text)
-		b.WriteString(f + "\n\n</details>\n")
+		b.WriteString(f + "\n\n</details>\n" + WeekPlaceholder)
 	}
 
 	return b.Bytes()

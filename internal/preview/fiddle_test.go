@@ -80,7 +80,8 @@ func TestFiddleLinkValid(t *testing.T) {
 		t.Errorf("the linked document must evaluate cleanly: %v", err)
 	}
 
-	if !strings.HasSuffix(string(res.Files[preview.Comment]), "</details>\n\n["+preview.ProposeLabel+"]("+addr+"#doc="+
+	if !strings.HasSuffix(string(res.Files[preview.Comment]), "</details>\n"+preview.WeekPlaceholder+"\n["+
+		preview.ProposeLabel+"]("+addr+"#doc="+
 		base64.RawURLEncoding.EncodeToString([]byte(doc))+")\n") {
 		t.Errorf("the link comes last, after the preview:\n%s", res.Files[preview.Comment])
 	}
