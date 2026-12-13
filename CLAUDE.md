@@ -416,55 +416,104 @@ talks to a forge lives here.
    Its first proposal (issue #1) ran the action for real on 2026-11-18: the comment was created, updated in place for an
    invalid and a fixed edit, and the artifacts were uploaded.
 
+## Planned: proposals from the author's own account (decided 2026-12-13, not built)
+
+A schedule reaches the catalog only through a merge request its author opened, so the forge records who proposed it,
+in every route. The bot never writes a schedule commit; it checks, comments and links. Phase 1 first, then phase 2;
+the example links are independent of both.
+
+### Phase 1: the issue leads to the author's own request, promotion goes
+
+- **The issue comment's next step, for a valid schedule:**
+  - **With the team's playground (the recommended setup):** the playground link (`--fiddle-link-base-uri`) is the
+    call to action, "Open it in the playground and click Propose". The page knows whether the file exists
+    (`catalog.names`), copies the text where a forge can't prefill, handles long schedules and points non-members to
+    a fork; nothing new in the preview.
+  - **Without one (discouraged; the docs recommend the playground, one include or action, no token, no webhook):**
+    direct links. The preview learns whether `catalog-dir/<file name of the H1>` exists on the default branch (on
+    GitLab a shallow fetch instead of `GIT_STRATEGY: none`, no new permission). A new file gets **Create merge
+    request**, the forge's new-file page prefilled with folder, name and the schedule (the URLs of
+    `internal/playground`); a change gets the file's edit page and "copy the schedule below and replace the file's
+    content", since neither forge prefills an edit page. Above the URL limit (about 8 KB on GitLab) the copy
+    instruction applies to new files too.
+  - **The public preflight page is no fallback:** it has no `site.json`, so no Propose buttons (targets never come from
+    `?` parameters), it runs the newest core rather than the catalog's pin, and the core's rule stands that the bot
+    never links to it.
+- **Matching by the canonical form's digest:** the playground carries a valid schedule in canonical form, so the
+  request's file is not the issue's text (its digest never matches) and its JSON differs too (warnings carry line
+  numbers). The canonical form is a fixed point (the core's `TestCanonicalRoundTrip`): the same schedule gives the
+  same canonical text, prose ignored. The preview writes `<!-- canned-schedules:canonical sha256:… -->` into its
+  comment (a stamp change, so existing comments render again once).
+- **The review links request and issue:** for each valid file, the canonical digest, looked up among the open issues
+  with the `Schedule` label (set only by the bot, so the set stays small) in the bot's comments. One match: a note on
+  the request ("From issue #12, opened by @alice"), one on the issue ("Proposed in !34 by @bob"), and `Closes #12`
+  appended to the request's description once (decided: both forges then close the issue on merge; the description is
+  the request's metadata, the file is untouched). Several matches: all listed, none closed. None: nothing, a request
+  without an issue is fine. A schedule changed on the way doesn't match and isn't claimed to.
+- **Promotion is removed in the next minor release (decided, no deprecation release first):** `promote prepare`,
+  `promote open`, `internal/promote`, `promote/action.yml`, `templates/promote.yml`, the approval label and their
+  docs; the release notes say so first. Approval happens in the request, by whoever may merge. The core's docs drop
+  the step (`docs/self-hosted-catalog.md`, the lifecycle diagram).
+- **Rejected on the way:** the bot opening the request and crediting the issue's author (`Requested-by:`, the
+  requester as git author): the request would still be the bot's, and the credit only its claim. Impersonation (admin
+  impersonation tokens, `sudo`): an instance admin token in the bot, an audit log saying someone did what they didn't,
+  and the role split undone.
+- **Tokens:** nothing in the bot writes schedule files any more. GitLab's review keeps its Developer token (issues
+  read and noted); GitHub's review adds `issues: write` for the note on the issue.
+- **Tests:** matching (one, several, none, changed on the way), the canonical block, `Closes #N` appended once, the
+  next-step links (new file, change, too long) on both forges; live on the local GitLab (an issue, then a request by a
+  second user) and on `canned-schedules-demo`.
+
+### Phase 2: the Ready seal
+
+As under "Ideas", with the canonical form's digest as the seal (decided 2026-12-13, not the JSON's): the template's
+`- [ ] Ready`, the seal comment with the names and the readable version, a bot label for sealed issues so the review
+searches only those, the freeze before a version change, recording runs never cancelled.
+
+### Example issue links
+
+The core generates examples that pass a catalog's check (core CLAUDE.md, "Example schedules"); the companion turns
+them into new-issue links, the title the example's name, the description its canonical text, percent-encoded (GitLab
+`/-/issues/new?issue[title]=…&issue[description]=…`, GitHub `/issues/new?title=…&body=…`), from `--forge`,
+`--server-url` and `--project` like the playground's templates.
+
+- **Where:** `playground build` writes them into `site.json` (beside the presets, once the page reads them); a command
+  prints them as a Markdown list for READMEs and docs; the issue preview adds a collapsed "Start from an example"
+  section to the comment on an **invalid** schedule (decided: whoever fails needs a working start), seeded with the
+  issue number and the flags' digest, so the comment and its stamp stay stable.
+- A link over the URL limit is left out, as the playground link is.
+- **Tests:** encoding on both forges (backticks, umlauts), the same seed giving the same comment; live, a click opens a
+  prefilled issue and the bot answers with a valid preview.
+
 ## Ideas (not scheduled — don't build unasked)
 
-- **Every merge request from the person's own account (discussed 2026-12-13):** a schedule reaches the catalog only
-  through a merge request its author opened, so the forge records who proposed it, in every route. The bot never
-  writes a schedule commit; it only checks and comments.
-  - **Playground:** as today. Propose opens the web editor under the user's account: a member who can push commits to a
-    branch, anyone else gets a fork, and the request comes from the fork.
-  - **Issue: discussion and preview only.** For a valid schedule, the preview comment carries a **Create merge request**
-    link, the playground's prefilled new-file link (the issue's text, the file name from the H1, the URL templates of
-    `site.json`); the person follows it and commits under their own account. Above the forge's URL limit (about 8 KB
-    on GitLab) the playground's fallback applies: copy the text, open the empty form.
-  - **A Ready box seals the issue (discussed 2026-12-13):** the issue template ends in `- [ ] Ready`. Ticking it
-    (a description edit, so its pipeline runs right away) seals the schedule: the digest of its JSON output, so prose
-    edits don't break it, only a changed schedule does. The Create merge request link carries the sealed text.
-    - **Later edits are flagged, not prevented:** an edit whose JSON differs from the seal gets a comment saying it
-      comes after Ready and isn't part of the sealed schedule, mentioning whoever made it. A deliberate change is
-      untick, edit, tick again: a new seal.
-    - **Everyone involved is named:** the seal comment lists who created the issue, who edited it until Ready and who
-      ticked it, 1..n people, as the forge reports each event's actor (GitHub `sender`, GitLab `user`); the bot
-      collects them event by event, since neither forge hands over a list. Only the person a comment needs (an edit
-      after the seal, the ticker) is @-mentioned; the others are listed without notifying them.
-    - **The version is readable in the audit trail:** the seal states the tool and its version, the `schema-version`
-      and the flags' digest in plain words (`sealed with canned-schedules 0.3.12, schema 2026-11-18, flags
-      sha256:…`), in the comment and in the event record, not only inside the stamp's hashes.
-    - **A new release or changed flags is a planned downtime, with a freeze before it:** no new submissions (no seal,
-      no review) from N minutes before the downtime starts, the bot answering with the window instead. N is longer
-      than the jobs' timeout (GitLab's job timeout, GitHub's `timeout-minutes`; set short, so N stays short), so every
-      run that started under the old version has ended before the change: no run straddles two versions. A seal from
-      before the change isn't compared again; the bot says which version sealed it and which runs now, and asks for
-      Ready to be ticked again.
-    - **Recording runs are never cancelled (decided 2026-12-13):** recording an event's actor is a job of its own,
-      one per event; only the preview may give way to a newer run. Two editors seconds apart would otherwise lose the
-      first one. On GitHub that means no `concurrency` group for it at all: a group keeps one pending run and cancels
-      the one waiting before it, even without `cancel-in-progress`; parallel runs then record in any order, so each
-      writes its event (actor, time) and the names are merged by time, not by arrival. On GitLab a `resource_group`
-      with `process_mode: oldest_first` queues every job, and the job is `interruptible: false`.
-    - "Ready" means the authors are done, not approved: anyone allowed to edit the issue can tick it. Approval stays in
-      the merge request.
-  - **Issue and request are linked by digest:** the web editor can't prefill the commit message or the request's
-    description, but the seal holds the schedule's JSON digest. The review takes the proposed file's JSON digest, finds
-    the issue sealed with the same one and links both ("sealed in issue #12, Ready by …"); a schedule changed on the
-    way is said so, not matched.
-  - **What goes:** promotion (`promote prepare` / `promote open`, the approval label and its wrappers), or it shrinks to
-    building the link. Approval happens in the request, by whoever may merge. The bot's token needs no write access to
-    the repository for schedules any more, only comments.
-  - **Rejected on the way:** the bot opening the request and crediting the issue's author (`Requested-by:`, the
-    requester as git author): the request would still be the bot's, and the credit only its claim. Impersonation
-    (admin impersonation tokens, `sudo`): an instance admin token in the bot, an audit log saying someone did what they
-    didn't, and the role split undone.
+- **The Ready seal, phase 2 of the plan above (discussed 2026-12-13):** the issue template ends in `- [ ] Ready`.
+  Ticking it (a description edit, so its pipeline runs right away) seals the schedule: the digest of its canonical
+  form, so prose edits don't break it, only a changed schedule does. The next-step links carry the sealed text.
+  - **Later edits are flagged, not prevented:** an edit whose canonical form differs from the seal gets a comment
+    saying it comes after Ready and isn't part of the sealed schedule, mentioning whoever made it. A deliberate change is
+    untick, edit, tick again: a new seal.
+  - **Everyone involved is named:** the seal comment lists who created the issue, who edited it until Ready and who
+    ticked it, 1..n people, as the forge reports each event's actor (GitHub `sender`, GitLab `user`); the bot
+    collects them event by event, since neither forge hands over a list. Only the person a comment needs (an edit
+    after the seal, the ticker) is @-mentioned; the others are listed without notifying them.
+  - **The version is readable in the audit trail:** the seal states the tool and its version, the `schema-version`
+    and the flags' digest in plain words (`sealed with canned-schedules 0.3.12, schema 2026-11-18, flags
+    sha256:…`), in the comment and in the event record, not only inside the stamp's hashes.
+  - **A new release or changed flags is a planned downtime, with a freeze before it:** no new submissions (no seal,
+    no review) from N minutes before the downtime starts, the bot answering with the window instead. N is longer
+    than the jobs' timeout (GitLab's job timeout, GitHub's `timeout-minutes`; set short, so N stays short), so every
+    run that started under the old version has ended before the change: no run straddles two versions. A seal from
+    before the change isn't compared again; the bot says which version sealed it and which runs now, and asks for
+    Ready to be ticked again.
+  - **Recording runs are never cancelled (decided 2026-12-13):** recording an event's actor is a job of its own,
+    one per event; only the preview may give way to a newer run. Two editors seconds apart would otherwise lose the
+    first one. On GitHub that means no `concurrency` group for it at all: a group keeps one pending run and cancels
+    the one waiting before it, even without `cancel-in-progress`; parallel runs then record in any order, so each
+    writes its event (actor, time) and the names are merged by time, not by arrival. On GitLab a `resource_group`
+    with `process_mode: oldest_first` queues every job, and the job is `interruptible: false`.
+  - "Ready" means the authors are done, not approved: anyone allowed to edit the issue can tick it. Approval stays in
+    the merge request.
 - **Contribution modes, `open` and `strict`:** one catalog setting that decides what the review requires beyond the
   author's own request, read by the review and `playground build`. A named mode rather than separate knobs, because
   the combinations in between contradict each other (personal signatures required, but a playground that proposes
