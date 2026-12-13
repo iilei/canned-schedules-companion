@@ -418,59 +418,70 @@ talks to a forge lives here.
 
 ## Ideas (not scheduled — don't build unasked)
 
-- **Contribution modes, `open` and `strict` (discussed 2026-12-13):** one catalog setting that decides who can propose
-  a schedule and what ties a merged schedule to its author, read by the review, promotion and `playground build`. A
-  named mode rather than a bool plus separate knobs, because the combinations in between contradict each other (tickets
-  on with personal signatures required would let promotion open requests the review then rejects).
+- **Every merge request from the person's own account (discussed 2026-12-13):** a schedule reaches the catalog only
+  through a merge request its author opened, so the forge records who proposed it, in every route. The bot never
+  writes a schedule commit; it only checks and comments.
+  - **Playground:** as today. Propose opens the web editor under the user's account: a member who can push commits to a
+    branch, anyone else gets a fork, and the request comes from the fork.
+  - **Issue: discussion and preview only.** For a valid schedule, the preview comment carries a **Create merge request**
+    link, the playground's prefilled new-file link (the issue's text, the file name from the H1, the URL templates of
+    `site.json`); the person follows it and commits under their own account. Above the forge's URL limit (about 8 KB
+    on GitLab) the playground's fallback applies: copy the text, open the empty form.
+  - **Issue and request are linked by digest:** the web editor can't prefill the commit message or the request's
+    description, but the preview's stamp holds the issue text's digest (`preview.BodyDigest`). The review takes the
+    proposed file's digest, finds the issue with the same one and links both ("the text of issue #12"); a text changed
+    on the way is said so, not matched.
+  - **What goes:** promotion (`promote prepare` / `promote open`, the approval label and its wrappers), or it shrinks to
+    building the link. Approval happens in the request, by whoever may merge. The bot's token needs no write access to
+    the repository for schedules any more, only comments.
+  - **Rejected on the way:** the bot opening the request and crediting the issue's author (`Requested-by:`, the
+    requester as git author): the request would still be the bot's, and the credit only its claim. Impersonation
+    (admin impersonation tokens, `sudo`): an instance admin token in the bot, an audit log saying someone did what they
+    didn't, and the role split undone.
+- **Contribution modes, `open` and `strict`:** one catalog setting that decides what the review requires beyond the
+  author's own request, read by the review and `playground build`. A named mode rather than separate knobs, because
+  the combinations in between contradict each other (personal signatures required, but a playground that proposes
+  through the web editor).
 
   |              | `open`                                                     | `strict`                                     |
   | ------------ | ---------------------------------------------------------- | -------------------------------------------- |
   | Who proposes | everyone, reporters included                               | only people who commit locally and sign      |
-  | Routes       | issue, playground, merge request                           | merge request only                           |
+  | Routes       | playground, issue (its link), local                        | local only                                   |
   | Signatures   | the platform's (web editor) is enough; a missing one warns | the person's own key, required               |
   | Merge method | the team's choice                                          | fast-forward only, squash not allowed        |
-  | Audit chain  | forge records plus digest                                  | signatures on unchanged commits, plus digest |
+  | Audit chain  | the forge's request author plus digest                     | signatures on unchanged commits, plus digest |
 
-  - **`strict` means developers only, and the docs say so first:** GitLab Reporters can't push branches (a fork or the
-    Developer role), and the web editor, where the playground's buttons lead, signs with the platform's key.
+  - **`strict` means developers only, and the docs say so first:** the web editor, where the playground's and the
+    issue's links lead, signs with the platform's key.
   - **The playground in `strict`:** `playground build` writes no `propose` targets, so the page is the team's checker
     only (its flags, the week, errors in place); the local tools (`canned-schedules watch`, the editor kit,
-    `schedule:pre-commit`) cover the same ground, and a team may leave the page out.
-  - **Fast-forward keeps the merge request's commits as reviewed:** signatures reach the target branch, and the commit
-    SHAs match the review again. The digest stays, since `open` catalogs merge as they like. The cost is the author's:
-    every merge to the target branch makes open requests rebase locally and sign again (the platforms' rebase buttons
-    drop the signature). Bot branches rebase and re-sign themselves.
-- **Attribution, never impersonation:** the bot acts as itself and credits the person who filed the issue. Impersonation
-  (admin impersonation tokens, `sudo`) was rejected: an instance admin token in the bot, an audit log saying someone
-  did what they didn't, and the role split undone. Acting with a user's own rights later only by their consent (an
-  OAuth grant), never by default.
-- **Promotion records its source (a gap today):** `internal/promote` carries over the text, name and path, but the
-  request names neither the issue, its author nor what was promoted. To add: the issue's link, its author as the
-  forge reports it (never from the text), and the body digest (`preview.BodyDigest`), in the request's description and
-  as commit trailers (`Requested-by:`); the git author may be the requester, the committer stays the bot, and the
-  bot signs its commits. Issue texts stay editable, so the digest recorded at promotion is what counts.
+    `schedule:pre-commit`) cover the same ground, and a team may leave the page out. The issue preview gives no link.
+  - **Fast-forward keeps the request's commits as reviewed:** signatures reach the target branch, and the commit SHAs
+    match the review again. The digest stays, since `open` catalogs merge as they like. The cost is the author's: every
+    merge to the target branch makes open requests rebase locally and sign again (the platforms' rebase buttons drop
+    the signature).
 - **Signature check in the review:** for each commit of the request that touches schedule files, the signer, the kind
   (none, platform, person) and whether the key's owner is the commit's and the request's author; recorded with the
   digests in the review's comment, warned (`open`) or failed (`strict`). A required pipeline makes it blocking
   ("Pipelines must succeed" on GitLab, a required status check on GitHub). Scoped to schedule files, unlike the
   platforms' branch-wide settings.
-- **Event records for change events, pluggable (discussed 2026-12-13):** one JSON record per event (proposed,
-  reviewed, approved, merged, published) when it happens: the event, the time, the issue or request, the author as the
-  forge reports them, the digests and the signature check's result, under a schema of its own. The companion writes
-  the file; a script the team provides sends it on (a SIEM, an append-only S3 bucket, an audit log server, a
-  webhook), the same split as publishing's post-fetch script, so no sink's client comes in here. Records, not
-  metrics: counters (proposals a week, time to publish) prove nothing about one change. In an append-only store
-  outside the forge they make `open` hard to tamper with afterwards: an issue edited or deleted later no longer
-  matches its record. They are still the bot's statements, so they don't prove authorship the way `strict`'s
-  signatures do.
+- **Event records for change events, pluggable:** one JSON record per event (proposed, reviewed, approved, merged,
+  published) when it happens: the event, the time, the issue or request, the author as the forge reports them, the
+  digests and the signature check's result, under a schema of its own. The companion writes the file; a script the
+  team provides sends it on (a SIEM, an append-only S3 bucket, an audit log server, a webhook), the same split as
+  publishing's post-fetch script, so no sink's client comes in here. Records, not metrics: counters (proposals a week,
+  time to publish) prove nothing about one change. In an append-only store outside the forge they make `open` hard to
+  tamper with afterwards: a request or issue edited or deleted later no longer matches its record. They are still the
+  bot's statements, so they don't prove authorship the way `strict`'s signatures do.
 - **Rejected: keys handed out at onboarding.** Whoever generates a key pair had the private key and could sign as its
   owner; keys are made on the person's device. Keyless signing through the company's OIDC (Sigstore: short-lived
   certificates, a transparency log, nothing to revoke) is the candidate for teams that want more than forge records.
-- **To check before designing further:** the commit signature fields of both APIs (GitLab's signature endpoint,
-  GitHub's `verification` object) and how each marks a web editor signature; whether GitLab's push rule rejecting
-  unsigned commits and its description history are paid features; how a GitHub pull request can be merged
-  fast-forward (the web interface rebases, which drops signatures); whether GitLab shows Sigstore-signed commits as
-  verified.
+- **To check before designing further:** what GitLab's web editor offers a Reporter member (a fork, as for
+  non-members, or a refusal) and the fork route on GitHub (untested); the commit signature fields of both APIs
+  (GitLab's signature endpoint, GitHub's `verification` object) and how each marks a web editor signature; whether
+  GitLab's push rule rejecting unsigned commits and its description history are paid features; how a GitHub pull
+  request can be merged fast-forward (the web interface rebases, which drops signatures); whether GitLab shows
+  Sigstore-signed commits as verified.
 
 ## Layout
 
