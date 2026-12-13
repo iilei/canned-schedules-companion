@@ -7,7 +7,8 @@ a decision changes.
 ## Goal
 
 The lifecycle steps around canned schedules (issue #38 in the core repo): 1 issue feedback, 2 promotion of an approved
-proposal to the catalog (built 2026-11-21), 3 publishing, 4 housekeeping. The core stays pure (no network, no forge flags); everything that
+proposal to the catalog (built 2026-11-21, removed 2026-12-13: authors open their own merge requests), 3
+publishing, 4 housekeeping. The core stays pure (no network, no forge flags); everything that
 talks to a forge lives here.
 
 ## Decisions
@@ -125,28 +126,33 @@ talks to a forge lives here.
   submitted text as `<project path with hyphens>-<kind>-<number>.md` (`acme-catalog-issue-12.md`), so a downloaded file
   says where it came from. On GitHub the kind is always `issue`; on GitLab it follows the work item's type. GitLab
   removes quick actions from a description when it stores it, so its copy is the stored text.
-- **Promotion, step 2 (decided and implemented 2026-11-21):** an approved issue becomes a pull or merge request that
-  adds its schedule to the catalog.
-  - **A label approves** (`Schedule approved` by default, chosen by the user over a `/promote` comment and a manual
-    run): setting labels takes Triage (GitHub) or Reporter (GitLab), so that permission is the approval, and both
-    forges send the change as an issue event the existing triggers already receive.
-  - **The issue's text goes in verbatim** (the user's choice over the canonical form, as for the playground's
-    `{content}`), with LF line endings and one final newline only (`promote.Normalize`).
-  - `promote prepare` (`internal/promote`, local): `cs.Evaluate` with the catalog's flags; `promote.json` (`valid`,
-    `schedule`, `name`, `path`, `title`), `schedule.md` (valid only), `report.md`. The path is `catalog-dir/` plus
-    `cs.FileName` of the H1; `catalog-dir` follows `site.json`'s rule. Exit 1 without a valid schedule.
-  - `promote open` (forge): branch `canned-schedules/issue-<N>` (`--branch-prefix`), created from `--base-branch` with
-    the first commit; the file compared with the branch (or the base when the branch is new): same text on the base
-    means nothing to promote, same on the branch no commit; then one open request per branch (found or opened),
-    titled `review.Title`, its body "Closes #N." Without a valid schedule `--approved-label` is removed and it exits
-    1. Clients: `BranchExists`, `File` (GitHub keeps the blob SHA for the update), `CommitFile` (GitHub: create the
-    ref, then the contents API; GitLab: one commit with `start_branch`), `OpenRequest`; 404s are `errStatus`.
-  - `promote/action.yml` on `issues: labeled` (the caller's `if:` names the label), after a checkout of the default
-    branch for the args file. GitHub needs "Allow GitHub Actions to create and approve pull requests", and a pull
-    request opened with the workflow token starts no workflows (no review run; the promotion checked the schedule).
-    `templates/promote.yml` runs on the issue preview's webhook pipeline and acts only when the event's
-    `changes.labels` added the label; it reads the issue's current text through the API, the args file from the
-    checkout, and needs a Developer token (see "Minimal token scopes").
+- **Proposals from the author's own account (built 2026-12-13, phase 1 of the plan below):** a schedule reaches the
+  catalog only through a merge request its author opened; the bot checks, comments and links, never writes a schedule.
+  - **The issue preview's next step** (`internal/preview/next.go`), for a valid schedule only: with
+    `--fiddle-link-base-uri` the playground link, labelled `ProposeLabel` ("Next step: open this schedule in the
+    playground and click Propose, from your own account"; invalid schedules keep `FiddleLabel`); without one, with
+    `--forge --server-url --project --branch --catalog-dir --repo-root` (exclusive with the fiddle base), direct links
+    built by `playground.ProposeTargets` and `playground.Fill`: the prefilled new-file page, or for a file that exists
+    in the `--repo-root` checkout the edit page plus a "Schedule to copy" block, or above `MaxDirectLink` (8000 bytes)
+    the empty new-file page plus the block. "merge request" reads "pull request" on GitHub. Whether the file exists
+    and the targets go into the stamp's args digest (`Next.key`), so a comment renders again when they change.
+  - **The canonical digest** (`CanonicalDigest`, `sha256:<hex>` of `r.Canonical()`) is the comment's second line,
+    `<!-- canned-schedules:canonical sha256:… -->`, valid schedules only; `ParseCanonical` reads only that line.
+  - **The review links** (`internal/review/link.go`, `cmd/…/link.go`): with `--issue-label` (default `Schedule` in the
+    wrappers) `review post` lists the open issues with the label (`IssuesWithLabel`, at most 200), reads each one's
+    preview comment by `--preview-author` (default `--author`; on GitLab the preview's bot user when the tokens
+    differ) through a dry-run `UpsertNote`, and matches each valid file's canonical digest. A note on the request
+    (`LinkMarker`), on a single match a note on the issue (`ProposedMarker` per request) and a `ClosesMarker` block
+    with `Closes #N` at the end of the description (`SetCloses` replaces it, removes it when nothing matches, keeps
+    the author's text). Several matches are listed and close nothing; no match writes nothing, unless an earlier
+    note must say the match is gone. Every write happens only when the text changed.
+  - **Wrappers:** `action.yml` without a playground checks out the target branch's catalog folder (sparse, into
+    `.canned-schedules-companion/catalog`, `persist-credentials: false`); `templates/issue-preview.yml` fetches
+    (`GIT_STRATEGY: fetch`, depth 1) instead of `none`. The review wrappers gained `issue-label` and
+    `preview-author`; `review/action.yml` needs `issues: write`.
+  - **Promotion is gone** (`promote prepare`/`open`, `internal/promote`, both wrappers, `docs/promote.md`, the
+    forge clients' `BranchExists`, `File`, `CommitFile`, `OpenRequest`), without a deprecation release; the release
+    notes of the minor that ships this say so first.
 - **`publish fetch` (implemented 2026-11-22, step 3's forge part, read-only):** `forge.Merged` from each client's
   `MergedRequest(repo, sha)`: GitLab `repository/commits/:sha/merge_requests`, matching a merged one whose
   `merge_commit_sha`, `squash_commit_sha` or head `sha` (fast-forward) is the commit, `merge_user` before the
@@ -270,21 +276,20 @@ talks to a forge lives here.
   make (private project), and on GitHub with a throwaway workflow on the demo repo that called every endpoint once per
   permission set with bodies GitHub refuses (403 = missing, 422 = present; the `X-Accepted-GitHub-Permissions`
   header only comes back to app tokens such as the workflow token, not to `gh auth token`).
-  - **GitLab roles:** issue preview Planner, publishing Planner (`read_api` with `note: false`), review and promotion
-    Developer (Planner and Reporter get 403 on labelling or renaming a merge request, pushing a branch and opening a
-    merge request). Guest can't label (403) or see merge requests in a private project. Planner labels issues, so it
-    approves promotions (the docs said Reporter).
+  - **GitLab roles:** issue preview Planner, publishing Planner (`read_api` with `note: false`), review (and promotion,
+    removed since) Developer (Planner and Reporter get 403 on labelling or renaming a merge request, pushing a branch and opening a
+    merge request). Guest can't label (403) or see merge requests in a private project. Planner labels issues.
   - **`token-variable` input on all four token components** (default `CANNED_SCHEDULES_TOKEN`, regex
     `^[A-Za-z_][A-Za-z0-9_]*$`, re-checked in the script before an `eval` reads the variable), the user's choice
     over documenting one shared token: the issue preview (anyone's issue text) and publishing (the post-fetch script
-    sees the job's variables) can then run on a Planner token while review and promotion use a Developer one. Each
+    sees the job's variables) can then run on a Planner token while the review uses a Developer one. Each
     token is its own bot user, so moving a step to another token gives its issues a second note. Checked live
     (review with `DEV_TOKEN`, preview with `PLANNER_TOKEN`; a bad name fails `ci/lint`).
   - **GitHub:** a pull request's comments and labels go through the issues API but need `pull-requests: write`;
     `issues: write` alone is 403 there (and `pull-requests: write` doesn't cover issues). So review and publishing are
     `contents: read` + `pull-requests: write` (publishing's documented `pull-requests: read` + `issues: write` could
-    never post its note), the issue preview `issues: write`, promotion `contents: write`, `pull-requests: write`,
-    `issues: write`. Deleting a duplicate pull request comment wasn't exercised (GitHub names the same permissions as
+    never post its note), the issue preview `issues: write` (promotion, removed since, needed `contents: write` too). The review's
+    `issues: write` for linking issues (2026-12-13) isn't part of that test yet. Deleting a duplicate pull request comment wasn't exercised (GitHub names the same permissions as
     for editing, which passed).
 - **Playground link, opt-in only (decided 2026-11-08):** previews are CI's job, so nobody has to wonder where a
   proposal's data lands; the public Pages site is never linked by default. A team that hosts the preflight page
@@ -416,7 +421,7 @@ talks to a forge lives here.
    Its first proposal (issue #1) ran the action for real on 2026-11-18: the comment was created, updated in place for an
    invalid and a fixed edit, and the artifacts were uploaded.
 
-## Planned: proposals from the author's own account (decided 2026-12-13, not built)
+## Planned: proposals from the author's own account (decided 2026-12-13, phase 1 built)
 
 A schedule reaches the catalog only through a merge request its author opened, so the forge records who proposed it,
 in every route. The bot never writes a schedule commit; it checks, comments and links. Phase 1 first, then phase 2;
@@ -424,45 +429,10 @@ the example links are independent of both.
 
 ### Phase 1: the issue leads to the author's own request, promotion goes
 
-- **The issue comment's next step, for a valid schedule:**
-  - **With the team's playground (the recommended setup):** the playground link (`--fiddle-link-base-uri`) is the
-    call to action, "Open it in the playground and click Propose". The page knows whether the file exists
-    (`catalog.names`), copies the text where a forge can't prefill, handles long schedules and points non-members to
-    a fork; nothing new in the preview.
-  - **Without one (discouraged; the docs recommend the playground, one include or action, no token, no webhook):**
-    direct links. The preview learns whether `catalog-dir/<file name of the H1>` exists on the default branch (on
-    GitLab a shallow fetch instead of `GIT_STRATEGY: none`, no new permission). A new file gets **Create merge
-    request**, the forge's new-file page prefilled with folder, name and the schedule (the URLs of
-    `internal/playground`); a change gets the file's edit page and "copy the schedule below and replace the file's
-    content", since neither forge prefills an edit page. Above the URL limit (about 8 KB on GitLab) the copy
-    instruction applies to new files too.
-  - **The public preflight page is no fallback:** it has no `site.json`, so no Propose buttons (targets never come from
-    `?` parameters), it runs the newest core rather than the catalog's pin, and the core's rule stands that the bot
-    never links to it.
-- **Matching by the canonical form's digest:** the playground carries a valid schedule in canonical form, so the
-  request's file is not the issue's text (its digest never matches) and its JSON differs too (warnings carry line
-  numbers). The canonical form is a fixed point (the core's `TestCanonicalRoundTrip`): the same schedule gives the
-  same canonical text, prose ignored. The preview writes `<!-- canned-schedules:canonical sha256:… -->` into its
-  comment (a stamp change, so existing comments render again once).
-- **The review links request and issue:** for each valid file, the canonical digest, looked up among the open issues
-  with the `Schedule` label (set only by the bot, so the set stays small) in the bot's comments. One match: a note on
-  the request ("From issue #12, opened by @alice"), one on the issue ("Proposed in !34 by @bob"), and `Closes #12`
-  appended to the request's description once (decided: both forges then close the issue on merge; the description is
-  the request's metadata, the file is untouched). Several matches: all listed, none closed. None: nothing, a request
-  without an issue is fine. A schedule changed on the way doesn't match and isn't claimed to.
-- **Promotion is removed in the next minor release (decided, no deprecation release first):** `promote prepare`,
-  `promote open`, `internal/promote`, `promote/action.yml`, `templates/promote.yml`, the approval label and their
-  docs; the release notes say so first. Approval happens in the request, by whoever may merge. The core's docs drop
-  the step (`docs/self-hosted-catalog.md`, the lifecycle diagram).
-- **Rejected on the way:** the bot opening the request and crediting the issue's author (`Requested-by:`, the
-  requester as git author): the request would still be the bot's, and the credit only its claim. Impersonation (admin
-  impersonation tokens, `sudo`): an instance admin token in the bot, an audit log saying someone did what they didn't,
-  and the role split undone.
-- **Tokens:** nothing in the bot writes schedule files any more. GitLab's review keeps its Developer token (issues
-  read and noted); GitHub's review adds `issues: write` for the note on the issue.
-- **Tests:** matching (one, several, none, changed on the way), the canonical block, `Closes #N` appended once, the
-  next-step links (new file, change, too long) on both forges; live on the local GitLab (an issue, then a request by a
-  second user) and on `canned-schedules-demo`.
+Built 2026-12-13, see "Proposals from the author's own account" under Decisions. Still to do: live checks on the
+local GitLab (an issue, then a merge request by a second user) and on `canned-schedules-demo`; the core's docs drop
+promotion (`docs/self-hosted-catalog.md`, the lifecycle diagram); CI's action job sets `fiddle-link-base-uri` until
+a release has the direct links, then drops it.
 
 ### Phase 2: the Ready seal
 
@@ -568,7 +538,6 @@ them into new-issue links, the title the example's name, the description its can
 - `internal/playground`: `playground build`'s local part (`SiteJSON`, `ReadArgs`, `Names`), pure.
 - `internal/review`: the merge request review's local part (`Render`, `Title`, `DefaultTitle`), pure.
 - `templates/review.yml`: the GitLab component that reviews merge requests.
-- `promote/action.yml`, `templates/promote.yml`, `internal/promote`: promotion of an approved issue (step 2).
 - `internal/publish`: `publish prepare`'s local part (`ParseInput`, `Parse`, `ParseMetadata`, `Prepare`, `Digest`,
   `Artifactory`, `S3`), pure (step 3).
 - `playground/action.yml`, `review/action.yml`: the GitHub Actions for the playground on Pages and the pull request

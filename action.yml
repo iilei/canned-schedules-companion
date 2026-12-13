@@ -24,8 +24,14 @@ inputs:
     description: Evaluation flags, one argument per line, as in canned-schedules.args (blank lines and lines starting with # are skipped).
     default: ""
   fiddle-link-base-uri:
-    description: A preflight page you host. The comment then links to it with the schedule in the URL fragment. Empty means no link.
+    description: The playground your team hosts (recommended). A valid schedule's comment links to it to propose the schedule from the author's own account. Empty means direct links to GitHub's new-file and edit pages instead.
     default: ""
+  catalog-dir:
+    description: The catalog's folder, for the direct links (without a playground).
+    default: schedules
+  branch:
+    description: The catalog's target branch, for the direct links. It is checked out (sparse, the catalog folder only) to tell a new schedule from a change.
+    default: ${{ github.event.repository.default_branch }}
   retention-days:
     description: How many days the uploaded files are kept.
     default: "30"
@@ -100,6 +106,18 @@ runs:
           printf 'source-file=%s-issue-%s.md\n' "${GITHUB_REPOSITORY//\//-}" "$ISSUE"
         } >> "$GITHUB_OUTPUT"
 
+    # Without a playground the comment links to GitHub's pages directly, and needs to know whether the schedule's file
+    # exists: the catalog folder of the target branch, nothing else, and nothing from it runs.
+    - name: Check out the catalog folder of the target branch
+      if: inputs.fiddle-link-base-uri == ''
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.branch }}
+        path: .canned-schedules-companion/catalog
+        sparse-checkout: ${{ inputs.catalog-dir }}
+        persist-credentials: false
+        token: ${{ inputs.token }}
+
     # Verifies the release's build provenance attestation on install.
     - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
       with:
@@ -118,6 +136,8 @@ runs:
         VERSION: ${{ inputs.version }}
         FLAG_LINES: ${{ inputs.args }}
         FIDDLE_LINK_BASE_URI: ${{ inputs.fiddle-link-base-uri }}
+        CATALOG_DIR: ${{ inputs.catalog-dir }}
+        BRANCH: ${{ inputs.branch }}
         OUT_DIR: ${{ steps.setup.outputs.out-dir }}
         SOURCE_FILE: ${{ steps.setup.outputs.source-file }}
       run: |
@@ -130,6 +150,9 @@ runs:
         done <<< "$FLAG_LINES"
         if [[ -n $FIDDLE_LINK_BASE_URI ]]; then
           args+=(--fiddle-link-base-uri "$FIDDLE_LINK_BASE_URI")
+        else
+          args+=(--forge github --server-url "$GITHUB_SERVER_URL" --project "$GITHUB_REPOSITORY" --branch "$BRANCH"
+            --catalog-dir "$CATALOG_DIR" --repo-root "$GITHUB_WORKSPACE/.canned-schedules-companion/catalog")
         fi
         rc=0
         mise exec "github:iilei/canned-schedules-companion@$VERSION" -- canned-schedules-companion preview render \

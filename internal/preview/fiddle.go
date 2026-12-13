@@ -11,8 +11,12 @@ import (
 	cs "github.com/iilei/canned-schedules"
 )
 
-// FiddleLabel is the text of the playground link.
+// FiddleLabel is the text of the playground link for a schedule with errors.
 const FiddleLabel = "Try this schedule in the playground and see its week"
+
+// ProposeLabel is the text of the playground link for a valid schedule: the playground's Propose button opens the
+// author's own merge request.
+const ProposeLabel = "Next step: open this schedule in the playground and click Propose, from your own account"
 
 // MaxFiddleLink caps the playground link in characters. Longer ones are left out: they would crowd the comment
 // (GitHub allows 65,536 characters in all) and some browsers cut very long addresses.
@@ -114,11 +118,11 @@ func linkQuery(opts *cs.Options) (map[string]string, []string) {
 }
 
 // fiddleLine is the comment's link line for doc, or the notice when the link would be too long.
-func fiddleLine(base *url.URL, doc []byte, opts *cs.Options) string {
+func fiddleLine(base *url.URL, doc []byte, opts *cs.Options, label string) string {
 	link := FiddleLink(base, doc, opts)
 	if len(link) > MaxFiddleLink {
 		return "\n" + fiddleTooLong
 	}
 
-	return "\n[" + FiddleLabel + "](" + parens.Replace(link) + ")\n"
+	return "\n[" + label + "](" + parens.Replace(link) + ")\n"
 }

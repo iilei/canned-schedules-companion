@@ -4,6 +4,7 @@ package preview
 
 import (
 	"bytes"
+	"errors"
 	"net/url"
 	"strings"
 
@@ -31,6 +32,9 @@ const NoSchedule = "This issue holds no schedule (any more), so there is nothing
 // Names lists every file Render can produce, so a caller can remove stale ones first.
 var Names = []string{ReportMarkdown, ReportJSON, Comment, ScheduleJSON, ScheduleText, ScheduleSVG}
 
+var errFiddleAndNext = errors.New("a playground link and direct links exclude each other: the playground is the " +
+	"next step where a team hosts one")
+
 // Result is what Render produced: file name → content. A valid schedule has every file, an invalid one only the
 // reports and the comment.
 type Result struct {
@@ -41,12 +45,18 @@ type Result struct {
 	Schedule bool
 }
 
-// Render evaluates src (named file in the reports) with opts, which must plan a preview (opts.Preview). With a
-// fiddle base (opt-in: a preflight page the team hosts), the comment links to it with the document: the canonical
-// form of a valid schedule, the schedule as written otherwise, so the playground shows its errors at their lines.
-// tool names the program and its version in the comment's stamp. The error is only for unusable options or a
-// rendering bug; document problems are in the reports and the comment.
-func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, tool string) (*Result, error) {
+// Render evaluates src (named file in the reports) with opts, which must plan a preview (opts.Preview). A valid
+// schedule's comment carries the digest of its canonical form (CanonicalLine) and a next step: with a fiddle base
+// (a playground the team hosts, the recommended setup) a link to it with the canonical form, to propose it there;
+// with next (a catalog without a playground) direct links to the forge's pages. An invalid schedule's comment links
+// to the playground with the text as written, so it shows the errors at their lines. Next and fiddle exclude each
+// other. tool names the program and its version in the comment's stamp. The error is only for unusable options or
+// a rendering bug; document problems are in the reports and the comment.
+func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, next *Next, tool string) (*Result, error) {
+	if fiddle != nil && next != nil {
+		return nil, errFiddleAndNext
+	}
+
 	r, err := cs.Evaluate(src, opts)
 	if err != nil {
 		return nil, err
@@ -63,7 +73,7 @@ func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, tool str
 		return nil, err
 	}
 
-	stamp := Stamp{Body: BodyDigest(src), Tool: ToolName(tool), Args: ArgsDigest(opts, fiddle)}
+	stamp := Stamp{Body: BodyDigest(src), Tool: ToolName(tool), Args: ArgsDigest(opts, fiddle, next.key(r)...)}
 
 	if !res.Schedule {
 		res.Valid = false
@@ -86,29 +96,54 @@ func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, tool str
 		}
 	}
 
-	res.Files[Comment] = comment(stamp, res.Files[ReportMarkdown], res.Files[ScheduleText])
-
-	if fiddle != nil {
-		doc := src
-
-		if r.Valid() {
-			if doc, err = r.Canonical(); err != nil {
-				return nil, err
-			}
+	if !r.Valid() {
+		res.Files[Comment] = comment(stamp, "", res.Files[ReportMarkdown], nil)
+		if fiddle != nil {
+			res.Files[Comment] = append(res.Files[Comment], fiddleLine(fiddle, src, opts, FiddleLabel)...)
 		}
 
-		res.Files[Comment] = append(res.Files[Comment], fiddleLine(fiddle, doc, opts)...)
+		return res, nil
+	}
+
+	if res.Files[Comment], err = validComment(r, res, stamp, opts, fiddle, next); err != nil {
+		return nil, err
 	}
 
 	return res, nil
 }
 
-// comment is the stamped marker, the report and, for a valid schedule, the text form inside a fence, so nothing in it
-// renders as Markdown. A forge step may append links to the files it uploaded.
-func comment(stamp Stamp, report, text []byte) []byte {
+// validComment is a valid schedule's comment: the canonical form's digest, the report, the preview and the next step.
+func validComment(r *cs.Result, res *Result, stamp Stamp, opts *cs.Options, fiddle *url.URL, next *Next,
+) ([]byte, error) {
+	canonical, err := r.Canonical()
+	if err != nil {
+		return nil, err
+	}
+
+	c := comment(stamp, CanonicalDigest(canonical), res.Files[ReportMarkdown], res.Files[ScheduleText])
+
+	switch {
+	case fiddle != nil:
+		c = append(c, fiddleLine(fiddle, canonical, opts, ProposeLabel)...)
+	case next != nil:
+		c = append(c, next.section(cs.FileName(r.Output.Name), canonical)...)
+	}
+
+	return c, nil
+}
+
+// comment is the stamped marker, the canonical form's digest (valid schedules only), the report and, for a valid
+// schedule, the text form inside a fence, so nothing in it renders as Markdown. A forge step may append links to the
+// files it uploaded.
+func comment(stamp Stamp, canonical string, report, text []byte) []byte {
 	var b bytes.Buffer
 
 	b.WriteString(stamp.Line() + "\n")
+
+	if canonical != "" {
+		b.WriteString(CanonicalLine(canonical) + "\n")
+	}
+
 	b.Write(report)
 
 	if text != nil {

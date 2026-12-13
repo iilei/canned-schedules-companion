@@ -158,3 +158,16 @@ func TestSiteJSONLoopbackHTTP(t *testing.T) {
 		}
 	}
 }
+
+func TestFill(t *testing.T) {
+	t.Parallel()
+
+	got := playground.Fill("https://x/new/main?file_name={path}&content={content}",
+		"schedules/night shift.md", "# A b\n> `06:00` & + ?")
+
+	want := "https://x/new/main?file_name=schedules/night%20shift.md&content=%23%20A%20b%0A%3E%20%6006%3A00%60%20%26%20" +
+		"%2B%20%3F"
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

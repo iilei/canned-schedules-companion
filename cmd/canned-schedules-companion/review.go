@@ -41,6 +41,8 @@ type reviewForge interface {
 	AddMergeRequestLabel(ctx context.Context, repo string, number int, label string) error
 	RemoveMergeRequestLabel(ctx context.Context, repo string, number int, label string) error
 	SetMergeRequestTitle(ctx context.Context, repo string, number int, title string) error
+	SetMergeRequestDescription(ctx context.Context, repo string, number int, description string) error
+	IssuesWithLabel(ctx context.Context, repo, label string, limit int) ([]forge.IssueRef, error)
 }
 
 // mergeRequestClient is what the merge request steps (review post, publish fetch) need from a forge.
@@ -50,14 +52,15 @@ type mergeRequestClient interface {
 }
 
 type reviewFlags struct {
-	forge, repo, apiURL, author, tokenEnv, label, headSHA string
-	mergeRequest                                          int
-	retitle, dryRun                                       bool
+	forge, repo, apiURL, author, tokenEnv, label, headSHA, issueLabel, previewAuthor string
+	mergeRequest                                                                     int
+	retitle, dryRun                                                                  bool
 }
 
 type reviewSummary struct {
-	Names []string `json:"names"`
-	Valid bool     `json:"valid"`
+	Names    []string          `json:"names"`
+	Proposed []review.Proposed `json:"proposed"`
+	Valid    bool              `json:"valid"`
 }
 
 // reviewRender checks the schedule files a merge request changes and writes one comment for it.
@@ -99,7 +102,13 @@ func reviewRender(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	summary, err := json.Marshal(reviewSummary{Names: append([]string{}, res.Names...), Valid: res.Valid})
+	summary, err := json.Marshal(reviewSummary{
+		Names: append(
+			[]string{},
+			res.Names...),
+		Proposed: append([]review.Proposed{}, res.Proposed...),
+		Valid:    res.Valid,
+	})
 	if err != nil {
 		fmt.Fprintln(stderr, "canned-schedules-companion:", err)
 
@@ -205,7 +214,11 @@ func postReview(f *reviewFlags, dir string, stdout io.Writer) error {
 		return err
 	}
 
-	return retitle(ctx, c, f, mr, summary, stdout)
+	if err := retitle(ctx, c, f, mr, summary, stdout); err != nil {
+		return err
+	}
+
+	return linkIssues(ctx, c, f, mr, summary.Proposed, stdout)
 }
 
 // client makes the forge's client. On GitLab an empty --author means the token's user, asked here; GitHub's default
@@ -389,6 +402,11 @@ func parseReviewPost(args []string, stderr io.Writer) (*reviewFlags, string, err
 		"",
 		"added when every schedule is valid, removed otherwise (empty: leave labels alone)",
 	)
+	fs.StringVar(&f.issueLabel, "issue-label", "", "the label the issue preview sets on issues with a valid "+
+		"schedule: the issues searched for the schedules of this merge request, which is then linked to them and "+
+		"closes them on merge (empty: link no issues)")
+	fs.StringVar(&f.previewAuthor, "preview-author", "", "the login the issue preview posts as, whose comments "+
+		"vouch for an issue's schedule (default: --author)")
 	fs.BoolVar(&f.retitle, "retitle", false, "name the merge request after its schedules while it has the web "+
 		"editor's default title")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "read and say what would change, but write nothing")
@@ -404,6 +422,8 @@ func parseReviewPost(args []string, stderr io.Writer) (*reviewFlags, string, err
 		return nil, "", errors.New("--repo and --merge-request are required")
 	case f.label != strings.TrimSpace(f.label) || strings.ContainsAny(f.label, "\r\n"):
 		return nil, "", errors.New("--label: one line without leading or trailing spaces")
+	case f.issueLabel != strings.TrimSpace(f.issueLabel) || strings.ContainsAny(f.issueLabel, "\r\n"):
+		return nil, "", errors.New("--issue-label: one line without leading or trailing spaces")
 	case fs.NArg() != 1:
 		fmt.Fprint(stderr, usage)
 

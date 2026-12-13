@@ -52,13 +52,15 @@ type Result struct {
 	Comment []byte
 	// Names are the schedules' names (H1s) of the valid files, in the order of the files.
 	Names []string
+	// Proposed are the valid files with the digests of their canonical forms, for linking issues.
+	Proposed []Proposed
 	// Valid is true when every file passed.
 	Valid bool
 }
 
 type checked struct {
-	path, report, text, problem, digest, week string
-	ok                                        bool
+	path, report, text, problem, digest, canonical, week string
+	ok                                                   bool
 }
 
 // Render checks files with opts (which must plan a preview, for the week in the comment). A file's name must be
@@ -78,6 +80,7 @@ func Render(files []File, opts *cs.Options, fiddle *url.URL, tool string) (*Resu
 			c.week = fmt.Sprintf("week-%d.svg", len(res.Weeks)+1)
 			res.Weeks[c.week] = svg
 			res.Names = append(res.Names, name)
+			res.Proposed = append(res.Proposed, Proposed{Path: c.path, Name: name, Canonical: c.canonical})
 		} else {
 			res.Valid = false
 		}
@@ -134,7 +137,13 @@ func check(f File, opts *cs.Options) (checked, string, []byte, error) {
 		return c, "", nil, err
 	}
 
+	canonical, err := r.Canonical()
+	if err != nil {
+		return c, "", nil, err
+	}
+
 	c.text, c.ok, c.digest = string(text), true, publish.Digest(f.Src)
+	c.canonical = preview.CanonicalDigest(canonical)
 
 	return c, r.Output.Name, svg, nil
 }

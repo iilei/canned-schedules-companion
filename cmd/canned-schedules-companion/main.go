@@ -1,6 +1,6 @@
 // Command canned-schedules-companion runs the lifecycle steps around canned schedules: issue feedback, the review of
-// merge requests, the self-hosted playground, promotion of an approved issue to the catalog and publishing; later
-// housekeeping.
+// merge requests, the self-hosted playground and publishing; later housekeeping. Every merge request comes from its
+// author's own account: the companion checks, comments and links, but never writes a schedule.
 //
 // Usage:
 //
@@ -9,8 +9,6 @@
 //	canned-schedules-companion review render [flags] file...
 //	canned-schedules-companion review post --forge github|gitlab --repo P --merge-request N [flags] dir
 //	canned-schedules-companion playground build --site-zip zip --forge github|gitlab --project P --branch B [flags] dir
-//	canned-schedules-companion promote prepare [flags] issue.md
-//	canned-schedules-companion promote open --forge github|gitlab --repo P --issue N --base-branch B [flags] dir
 //	canned-schedules-companion publish fetch --forge github|gitlab --repo P --commit SHA [flags]
 //	canned-schedules-companion publish prepare --merge-request-file merge-request.json [flags] file...
 //	canned-schedules-companion publish post --forge github|gitlab --repo P [flags] dir
@@ -36,6 +34,7 @@ import (
 
 	cs "github.com/iilei/canned-schedules"
 
+	"github.com/iilei/canned-schedules-companion/internal/playground"
 	"github.com/iilei/canned-schedules-companion/internal/preview"
 )
 
@@ -64,8 +63,6 @@ const usage = `usage: canned-schedules-companion preview render [flags] request.
        canned-schedules-companion playground build --site-zip zip --forge github|gitlab --project P --branch B [flags] dir
        canned-schedules-companion review render [flags] file...
        canned-schedules-companion review post --forge github|gitlab --repo P --merge-request N [flags] dir
-       canned-schedules-companion promote prepare [flags] issue.md
-       canned-schedules-companion promote open --forge github|gitlab --repo P --issue N --base-branch B [flags] dir
        canned-schedules-companion publish fetch --forge github|gitlab --repo P --commit SHA [flags]
        canned-schedules-companion publish prepare --merge-request-file merge-request.json [flags] file...
        canned-schedules-companion publish post --forge github|gitlab --repo P [flags] dir
@@ -82,8 +79,6 @@ var commands = map[string]func(args []string, stdout, stderr io.Writer) int{
 	"playground build": playgroundBuild,
 	"review render":    reviewRender,
 	"review post":      reviewPost,
-	"promote prepare":  promotePrepare,
-	"promote open":     promoteOpen,
 	"publish fetch":    publishFetch,
 	"publish prepare":  publishPrepare,
 	"publish post":     publishPost,
@@ -95,6 +90,14 @@ var version = ""
 
 // overrides collects repeatable --set-config-at / --set-config-value values.
 type overrides []string
+
+// rendering is what preview render runs with.
+type rendering struct {
+	opts         *cs.Options
+	fiddle       *url.URL
+	next         *preview.Next
+	outDir, file string
+}
 
 // evalFlags are the evaluation flags, with the core CLI's names and meaning, shared by the commands that check.
 type evalFlags struct {
@@ -137,7 +140,7 @@ func (o *overrides) Set(s string) error {
 }
 
 func previewRender(args []string, stdout, stderr io.Writer) int {
-	opts, outDir, file, fiddle, err := parseRender(args, stderr)
+	r, err := parseRender(args, stderr)
 	if err != nil {
 		if !errors.Is(err, errUsage) {
 			fmt.Fprintln(stderr, "canned-schedules-companion:", err)
@@ -146,30 +149,30 @@ func previewRender(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	src, err := readInput(file)
+	src, err := readInput(r.file)
 	if err != nil {
 		fmt.Fprintln(stderr, "canned-schedules-companion:", err)
 
 		return exitUsage
 	}
 
-	res, err := preview.Render(src, file, opts, fiddle, "canned-schedules-companion@"+ownVersion())
+	res, err := preview.Render(src, r.file, r.opts, r.fiddle, r.next, "canned-schedules-companion@"+ownVersion())
 	if err != nil {
 		fmt.Fprintln(stderr, "canned-schedules-companion:", err)
 
 		return exitUsage
 	}
 
-	if err := writeAll(outDir, res.Files); err != nil {
+	if err := writeAll(r.outDir, res.Files); err != nil {
 		fmt.Fprintln(stderr, "canned-schedules-companion:", err)
 
 		return exitUsage
 	}
 
-	fmt.Fprintf(stdout, "wrote %s/%s\n", outDir, preview.Comment)
+	fmt.Fprintf(stdout, "wrote %s/%s\n", r.outDir, preview.Comment)
 
 	if !res.Schedule {
-		fmt.Fprintf(stdout, "%s holds no schedule directive, so there is nothing to check\n", file)
+		fmt.Fprintf(stdout, "%s holds no schedule directive, so there is nothing to check\n", r.file)
 
 		return exitOK
 	}
@@ -182,43 +185,83 @@ func previewRender(args []string, stdout, stderr io.Writer) int {
 }
 
 // parseRender reads the flags of preview render. The evaluation flags have the core CLI's names and meaning.
-func parseRender(args []string, stderr io.Writer) (*cs.Options, string, string, *url.URL, error) {
+func parseRender(args []string, stderr io.Writer) (*rendering, error) {
 	fs := flag.NewFlagSet("preview render", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
 	ev := addEvalFlags(fs)
 	outDir := fs.String("out-dir", "canned-schedule-preview", "where the files go")
-	fiddleRaw := fs.String("fiddle-link-base-uri", "", "opt-in: a preflight page you host; the comment links to it "+
-		"with the schedule in the URL fragment")
+	fiddleRaw := fs.String("fiddle-link-base-uri", "", "the playground your team hosts (recommended): a valid "+
+		"schedule's comment links to it to propose the schedule there; the schedule goes in the URL fragment")
 	fiddleLock := fs.Bool("fiddle-link-lock", true, "lock the playground's settings (?lock=1), so the reader edits "+
 		"only the schedule, checked with this run's flags; =false lets the reader change them")
 
+	var po playground.Options
+
+	repoRoot := fs.String("repo-root", "", "without a playground: a checkout of --branch, where --catalog-dir shows "+
+		"whether a schedule's file exists")
+
+	fs.StringVar(&po.Forge, "forge", "", "without a playground: github or gitlab, for direct links to the forge's "+
+		"new-file and edit pages (needs --project, --branch and --repo-root)")
+	fs.StringVar(&po.Server, "server-url", "", "the forge's web address (default: the public one)")
+	fs.StringVar(&po.Project, "project", "", "OWNER/REPO on GitHub, GROUP/PROJECT on GitLab")
+	fs.StringVar(&po.Branch, "branch", "", "the catalog's target branch, usually the default branch")
+	fs.StringVar(&po.CatalogDir, "catalog-dir", "schedules", "the catalog's folder in the repository")
+
 	if err := fs.Parse(args); err != nil {
-		return nil, "", "", nil, errUsage
+		return nil, errUsage
 	}
 
 	opts, err := ev.options()
 	if err != nil {
-		return nil, "", "", nil, err
+		return nil, err
 	}
 
-	var fiddle *url.URL
+	r := &rendering{opts: opts, outDir: *outDir}
 
 	if *fiddleRaw != "" {
-		if fiddle, err = preview.ParseFiddleBase(*fiddleRaw); err != nil {
-			return nil, "", "", nil, err
+		if r.fiddle, err = preview.ParseFiddleBase(*fiddleRaw); err != nil {
+			return nil, err
 		}
 
-		preview.LockFiddle(fiddle, *fiddleLock)
+		preview.LockFiddle(r.fiddle, *fiddleLock)
+	}
+
+	if po.Forge != "" {
+		if r.next, err = directLinks(&po, *repoRoot, r.fiddle != nil); err != nil {
+			return nil, err
+		}
 	}
 
 	if fs.NArg() != 1 {
 		fmt.Fprint(stderr, usage)
 
-		return nil, "", "", nil, errUsage
+		return nil, errUsage
 	}
 
-	return opts, *outDir, fs.Arg(0), fiddle, nil
+	r.file = fs.Arg(0)
+
+	return r, nil
+}
+
+// directLinks sets up the next step for a catalog without a playground.
+func directLinks(po *playground.Options, repoRoot string, fiddle bool) (*preview.Next, error) {
+	switch {
+	case fiddle:
+		return nil, errors.New("--forge and --fiddle-link-base-uri exclude each other: the playground is the next " +
+			"step where your team hosts one")
+	case repoRoot == "":
+		return nil, errors.New("--forge needs --repo-root: a checkout of --branch, to tell a new schedule from a " +
+			"change")
+	}
+
+	dir := filepath.Join(repoRoot, filepath.FromSlash(po.CatalogDir))
+
+	return preview.NewNext(po, func(file string) bool {
+		fi, err := os.Stat(filepath.Join(dir, file))
+
+		return err == nil && fi.Mode().IsRegular()
+	})
 }
 
 func addEvalFlags(fs *flag.FlagSet) *evalFlags {
