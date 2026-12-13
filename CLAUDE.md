@@ -446,9 +446,12 @@ talks to a forge lives here.
       run that started under the old version has ended before the change: no run straddles two versions. A seal from
       before the change isn't compared again; the bot says which version sealed it and which runs now, and asks for
       Ready to be ticked again.
-    - **Accepted risk:** edits in the seconds between two events can reach a run that a newer one cancels
-      (`cancel-in-progress`), so an actor may be missing from the list; the window is short, and Ready starts its
-      own run.
+    - **Recording runs are never cancelled (decided 2026-12-13):** recording an event's actor is a job of its own,
+      one per event; only the preview may give way to a newer run. Two editors seconds apart would otherwise lose the
+      first one. On GitHub that means no `concurrency` group for it at all: a group keeps one pending run and cancels
+      the one waiting before it, even without `cancel-in-progress`; parallel runs then record in any order, so each
+      writes its event (actor, time) and the names are merged by time, not by arrival. On GitLab a `resource_group`
+      with `process_mode: oldest_first` queues every job, and the job is `interruptible: false`.
     - "Ready" means the authors are done, not approved: anyone allowed to edit the issue can tick it. Approval stays in
       the merge request.
   - **Issue and request are linked by digest:** the web editor can't prefill the commit message or the request's
