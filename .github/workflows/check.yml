@@ -75,16 +75,13 @@ jobs:
         uses: ./
         with:
           body-file: testdata/office-hours.md
-          version: 0.3.14 # The newest release; action.yml's default may name the one being prepared.
+          version: 0.4.0 # The newest release; action.yml's default may name the one being prepared.
           issue: 11
           args: |
             # Skipped, like the blank line below.
 
             --sample-interval
             15
-          # 0.3.14 has no direct links (--forge); the release that brings them drops this line, so the default path
-          # (a sparse checkout of the target branch, links to the new-file and edit pages) runs here.
-          fiddle-link-base-uri: https://schedules.example.com/playground/
           dry-run: true
 
       - id: invalid
@@ -92,9 +89,8 @@ jobs:
         uses: ./
         with:
           body-file: testdata/invalid-name.md
-          version: 0.3.14 # The newest release; action.yml's default may name the one being prepared.
+          version: 0.4.0 # The newest release; action.yml's default may name the one being prepared.
           issue: 11
-          fiddle-link-base-uri: https://schedules.example.com/playground/ # see above
           dry-run: true
 
       # mise only, no tools: the task needs none.
@@ -127,7 +123,7 @@ jobs:
       - id: build
         uses: ./playground
         with:
-          version: 0.3.14 # The newest release; the action's default may name the one being prepared.
+          version: 0.4.0 # The newest release; the action's default may name the one being prepared.
           branch: main
           catalog-dir: no-catalog-here
           args-file: testdata/playground.args
@@ -157,7 +153,7 @@ jobs:
 
       - uses: ./editor-kit
         with:
-          version: 0.3.14 # The newest release; the action's default may name the one being prepared.
+          version: 0.4.0 # The newest release; the action's default may name the one being prepared.
           dir: testdata/editor-kit/.editor-support
           args-file: testdata/editor-kit/canned-schedules.args
 
@@ -165,7 +161,7 @@ jobs:
         continue-on-error: true
         uses: ./editor-kit
         with:
-          version: 0.3.14
+          version: 0.4.0
           dir: testdata/editor-kit/.editor-support
           args-file: testdata/editor-kit/stale.args
 
@@ -173,7 +169,7 @@ jobs:
         continue-on-error: true
         uses: ./editor-kit
         with:
-          version: 0.3.14
+          version: 0.4.0
           dir: testdata/editor-kit/no-such-dir
           args-file: testdata/editor-kit/canned-schedules.args
 

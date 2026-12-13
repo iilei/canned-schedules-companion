@@ -84,6 +84,17 @@ for pair in "$usage_valid_dir:testdata/office-hours.md" "$usage_invalid_dir:test
     exit 1
   }
 done
+# Without a playground, a valid schedule's comment carries the canonical form's digest on its second line and ends
+# with a direct link to GitHub's new-file page (this repository has no catalog folder, so the file is new); an invalid
+# one has neither.
+sed -n 2p "$usage_valid_dir/comment.md" | grep -Eqx '<!-- canned-schedules:canonical sha256:[0-9a-f]{64} -->' ||
+  { echo "the valid comment has no canonical digest on its second line" >&2; exit 1; }
+grep -Fq '**Next step:** [Create a pull request](https://github.com/' "$usage_valid_dir/comment.md" ||
+  { echo "the valid comment has no direct link to a new pull request" >&2; exit 1; }
+if grep -Eq 'canned-schedules:canonical|Next step' "$usage_invalid_dir/comment.md"; then
+  echo "the invalid comment must have no digest and no next step" >&2
+  exit 1
+fi
 cmp testdata/office-hours.md "$usage_valid_dir"/*-issue-11.md
 cmp testdata/invalid-name.md "$usage_invalid_dir"/*-issue-11.md
 echo "the action's files are complete"
