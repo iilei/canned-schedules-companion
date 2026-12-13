@@ -273,7 +273,14 @@ awk -v f="$file" '$2 == f' checksums.txt | $sum --check -
 bin=$(mktemp -d)
 trap 'rm -rf "$bin"' EXIT
 case "$file" in
-  *.zip) unzip -q "$file" -d "$bin" ;;
+  *.zip)
+    if command -v unzip >/dev/null; then
+      unzip -q "$file" -d "$bin"
+    else
+      # The Windows runners' Git Bash has no unzip (since 2026-12); Windows' own tar (bsdtar) reads zip files.
+      "$(cygpath -S)/tar.exe" -xf "$(cygpath -w "$PWD/$file")" -C "$(cygpath -w "$bin")"
+    fi
+    ;;
   *) tar -xzf "$file" -C "$bin" ;;
 esac
 test -f "$bin/LICENSE.md"
