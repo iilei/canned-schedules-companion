@@ -43,6 +43,7 @@ as GitLab stores it, named after its origin, for example `acme-catalog-issue-12.
 | `version`              | the release to install; its signature and checksum are verified               | this file's              |
 | `image`                | the job's image; one with the binary, `curl` and `jq` skips the download      | `alpine:3.22`            |
 | `label`                | added when the schedule is valid, removed when not; empty leaves labels alone | `Schedule`               |
+| `sealed-label`         | the [Ready seal](preview.md#the-ready-seal)'s label; empty turns the seal off | `Schedule ready`         |
 | `api-url`              | the REST API as a job reaches it                                              | `$CI_API_V4_URL`         |
 | `token-variable`       | the CI/CD variable with the project access token                              | `CANNED_SCHEDULES_TOKEN` |
 | `args`                 | evaluation flags, one argument per line, as in `canned-schedules.args`        |                          |

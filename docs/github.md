@@ -58,6 +58,7 @@ jobs:
 | `token`                | reads and writes the issue's comments                                             | `github.token`        |
 | `comment-author`       | the login behind `token`                                                          | `github-actions[bot]` |
 | `label`                | added when the schedule is valid, removed when not; empty leaves labels alone     | `Schedule`            |
+| `sealed-label`         | the [Ready seal](preview.md#the-ready-seal)'s label; empty turns the seal off     | `Schedule ready`      |
 | `dry-run`              | `true` writes no comment but says what would change; the files are still uploaded | `false`               |
 
 Outputs: `valid` (`true` or `false`), `schedule` (`false` when the issue holds no schedule), `out-dir`, `svg-url`
@@ -168,6 +169,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # The comment, the label and the title.
+      issues: write # Reads the sealed issues and notes on the one a pull request answers.
     steps:
       - uses: actions/checkout@<commit SHA> # <release tag>
         with:
