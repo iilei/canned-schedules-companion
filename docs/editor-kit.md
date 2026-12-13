@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: iilei/canned-schedules-companion/editor-kit@<commit SHA> # v0.4.0
+      - uses: iilei/canned-schedules-companion/editor-kit@<commit SHA> # v0.5.0
 ```
 
 Inputs: `dir`, `args-file` (default `canned-schedules.args`), `version` and `token` (for mise to read the release).
@@ -66,8 +66,8 @@ token.
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.4.0/templates/editor-kit.yml
-    integrity: sha256-zINBf4B47ZaAweeshCBDz9EmRjS8cJ0jJIezZpHvWTg=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.5.0/templates/editor-kit.yml
+    integrity: sha256-k25ZYynFLvKv3fjk3ek0kzYVodzF7+MKDZRoG/DDUxE=
 ```
 
 Inputs: `dir`, `args-file`, `stage`, `image` and `version`.
