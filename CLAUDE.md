@@ -427,10 +427,30 @@ talks to a forge lives here.
     link, the playground's prefilled new-file link (the issue's text, the file name from the H1, the URL templates of
     `site.json`); the person follows it and commits under their own account. Above the forge's URL limit (about 8 KB
     on GitLab) the playground's fallback applies: copy the text, open the empty form.
+  - **A Ready box seals the issue (discussed 2026-12-13):** the issue template ends in `- [ ] Ready`. Ticking it
+    (a description edit, so its pipeline runs right away) seals the schedule: the digest of its JSON output, so prose
+    edits don't break it, only a changed schedule does. The Create merge request link carries the sealed text.
+    - **Later edits are flagged, not prevented:** an edit whose JSON differs from the seal gets a comment saying it
+      comes after Ready and isn't part of the sealed schedule, mentioning whoever made it. A deliberate change is
+      untick, edit, tick again: a new seal.
+    - **Everyone involved is named:** the seal comment lists who created the issue, who edited it until Ready and who
+      ticked it, 1..n people, as the forge reports each event's actor (GitHub `sender`, GitLab `user`); the bot
+      collects them event by event, since neither forge hands over a list. Only the person a comment needs (an edit
+      after the seal, the ticker) is @-mentioned; the others are listed without notifying them.
+    - **The version is readable in the audit trail:** the seal states the tool and its version, the `schema-version`
+      and the flags' digest in plain words (`sealed with canned-schedules 0.3.12, schema 2026-11-18, flags
+      sha256:…`), in the comment and in the event record, not only inside the stamp's hashes.
+    - **A new release or changed flags is a planned window:** a seal made with another version or flags isn't
+      compared again; the bot says which version sealed it and which runs now, and asks for Ready to be ticked again.
+    - **Accepted risk:** edits in the seconds between two events can reach a run that a newer one cancels
+      (`cancel-in-progress`), so an actor may be missing from the list; the window is short, and Ready starts its
+      own run.
+    - "Ready" means the authors are done, not approved: anyone allowed to edit the issue can tick it. Approval stays in
+      the merge request.
   - **Issue and request are linked by digest:** the web editor can't prefill the commit message or the request's
-    description, but the preview's stamp holds the issue text's digest (`preview.BodyDigest`). The review takes the
-    proposed file's digest, finds the issue with the same one and links both ("the text of issue #12"); a text changed
-    on the way is said so, not matched.
+    description, but the seal holds the schedule's JSON digest. The review takes the proposed file's JSON digest, finds
+    the issue sealed with the same one and links both ("sealed in issue #12, Ready by …"); a schedule changed on the
+    way is said so, not matched.
   - **What goes:** promotion (`promote prepare` / `promote open`, the approval label and its wrappers), or it shrinks to
     building the link. Approval happens in the request, by whoever may merge. The bot's token needs no write access to
     the repository for schedules any more, only comments.
