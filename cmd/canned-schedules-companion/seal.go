@@ -98,7 +98,12 @@ func postSeal(ctx context.Context, f *postFlags, sc sealClient, s *sealRun, stat
 		body, what = seal.UnsealComment(state.Sealed, people), "unsealed "+state.Sealed
 		state = seal.State{}
 	default:
-		body, what = seal.AfterSealComment(state.Sealed, digest, people), "flagged an edit after the seal"
+		body, what = seal.AfterSealComment(
+			state.Sealed,
+			digest,
+			people,
+			mergeRequestWord(f.forge),
+		), "flagged an edit after the seal"
 		state.Flagged = digest
 	}
 
