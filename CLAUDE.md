@@ -136,6 +136,10 @@ talks to a forge lives here.
     in the `--repo-root` checkout the edit page plus a "Schedule to copy" block, or above `MaxDirectLink` (8000 bytes)
     the empty new-file page plus the block. "merge request" reads "pull request" on GitHub. Whether the file exists
     and the targets go into the stamp's args digest (`Next.key`), so a comment renders again when they change.
+  - **The week sits above the next step:** `preview render` ends a valid preview with `WeekPlaceholder`
+    (`<!-- canned-schedules:week -->`), which `GitLabBody` replaces with the uploaded week and `Body` (GitHub)
+    removes; a comment without it gets the week at the end, as before. Found in the live test (2026-12-13), where the
+    week came after the call to action.
   - **The canonical digest** (`CanonicalDigest`, `sha256:<hex>` of `r.Canonical()`) is the comment's second line,
     `<!-- canned-schedules:canonical sha256:… -->`, valid schedules only; `ParseCanonical` reads only that line.
   - **The review links** (`internal/review/link.go`, `cmd/…/link.go`): with `--issue-label` (default `Schedule` in the

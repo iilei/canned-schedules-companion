@@ -55,7 +55,7 @@ func TestValidRequest(t *testing.T) {
 
 	// The text form sits inside an 8-tilde fence, exactly as the consumer example's schedule:check writes it.
 	want := "\n<details open><summary>Preview</summary>\n\n~~~~~~~~text\n" + string(res.Files[preview.ScheduleText]) +
-		"~~~~~~~~\n\n</details>\n"
+		"~~~~~~~~\n\n</details>\n" + preview.WeekPlaceholder
 	if !strings.HasSuffix(c, want) {
 		t.Errorf("the comment must end with the fenced text form:\n%s", c)
 	}

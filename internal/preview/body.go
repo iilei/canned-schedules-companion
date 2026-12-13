@@ -67,15 +67,15 @@ func ParseLink(s string) (Link, error) {
 	return Link{Label: label, URL: u.String()}, nil
 }
 
-// Body is the comment to post on GitHub: comment (comment.md as Render wrote it) with a line of links and an optional
-// note under it. When that exceeds limit characters, the report and preview give way to a short notice, so the issue
+// Body is the comment to post on GitHub: comment (comment.md as Render wrote it, without its week placeholder) with a
+// line of links and an optional note under it. When that exceeds limit characters, the report and preview give way to a short notice, so the issue
 // still gets the marker, the notice and the links.
 func Body(comment []byte, links []Link, note string, limit int) (string, error) {
 	return body(comment, "", links, note, limit, utf8.RuneCountInString)
 }
 
-// GitLabBody is Body for GitLab: the week shows inline above the links (image is the path the upload returned, empty
-// for none), and limit counts bytes.
+// GitLabBody is Body for GitLab: the week shows inline where Render's placeholder is, under the preview and above the
+// next step (image is the path the upload returned, empty for none), and limit counts bytes.
 func GitLabBody(comment []byte, image string, links []Link, note string, limit int) (string, error) {
 	return body(comment, image, links, note, limit, func(s string) int { return len(s) })
 }
@@ -90,7 +90,12 @@ func body(comment []byte, image string, links []Link, note string, limit int, si
 
 	tail := imageLine(image) + linkLine(links, note)
 
+	// The week goes where Render left its placeholder, so the next step stays last; a comment without one gets it
+	// at the end.
 	full := c + tail
+	if strings.Contains(c, WeekPlaceholder) {
+		full = strings.Replace(c, WeekPlaceholder, imageLine(image), 1) + linkLine(links, note)
+	}
 	if size(full) <= limit {
 		return full, nil
 	}
