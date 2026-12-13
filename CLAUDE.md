@@ -440,8 +440,12 @@ talks to a forge lives here.
     - **The version is readable in the audit trail:** the seal states the tool and its version, the `schema-version`
       and the flags' digest in plain words (`sealed with canned-schedules 0.3.12, schema 2026-11-18, flags
       sha256:…`), in the comment and in the event record, not only inside the stamp's hashes.
-    - **A new release or changed flags is a planned window:** a seal made with another version or flags isn't
-      compared again; the bot says which version sealed it and which runs now, and asks for Ready to be ticked again.
+    - **A new release or changed flags is a planned downtime, with a freeze before it:** no new submissions (no seal,
+      no review) from N minutes before the downtime starts, the bot answering with the window instead. N is longer
+      than the jobs' timeout (GitLab's job timeout, GitHub's `timeout-minutes`; set short, so N stays short), so every
+      run that started under the old version has ended before the change: no run straddles two versions. A seal from
+      before the change isn't compared again; the bot says which version sealed it and which runs now, and asks for
+      Ready to be ticked again.
     - **Accepted risk:** edits in the seconds between two events can reach a run that a newer one cancels
       (`cancel-in-progress`), so an actor may be missing from the list; the window is short, and Ready starts its
       own run.
