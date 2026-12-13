@@ -82,6 +82,8 @@ jobs:
 
             --sample-interval
             15
+          # 0.4.0 has no Ready seal (--ready); the release that brings it drops this line.
+          sealed-label: ""
           dry-run: true
 
       - id: invalid
@@ -91,6 +93,7 @@ jobs:
           body-file: testdata/invalid-name.md
           version: 0.4.0 # The newest release; action.yml's default may name the one being prepared.
           issue: 11
+          sealed-label: "" # see above
           dry-run: true
 
       # mise only, no tools: the task needs none.

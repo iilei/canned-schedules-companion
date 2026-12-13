@@ -139,7 +139,7 @@ func (c *Client) UpsertNote(ctx context.Context, u *forge.Upsert) (*forge.Plan, 
 	return plan, nil
 }
 
-// Issue reads the issue's description and labels.
+// Issue reads the issue's description, author and labels.
 func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issue, error) {
 	project, err := projectPath(repo)
 	if err != nil {
@@ -147,6 +147,9 @@ func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issu
 	}
 
 	var got struct {
+		Author struct {
+			Username string `json:"username"`
+		} `json:"author"`
 		Description string   `json:"description"`
 		Labels      []string `json:"labels"`
 	}
@@ -155,7 +158,7 @@ func (c *Client) Issue(ctx context.Context, repo string, issue int) (*forge.Issu
 		return nil, err
 	}
 
-	return &forge.Issue{Body: got.Description, Labels: got.Labels}, nil
+	return &forge.Issue{Body: got.Description, Author: got.Author.Username, Labels: got.Labels}, nil
 }
 
 // AddLabel adds a label to the issue; GitLab creates the label when the project doesn't have it yet.

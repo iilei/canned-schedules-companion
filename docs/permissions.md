@@ -21,6 +21,8 @@ The actions use the workflow token (`github.token`). Grant these on the job; the
   `issues: write`, publishing `pull-requests: write`, and the review both: `issues: write` to read the labelled issues
   and note on the one a pull request answers (with `issue-label` empty it links no issues and needs only
   `pull-requests: write`). The review's `issues: write` isn't covered by the check below yet.
+- **The Ready seal** reads the issue's edit history through GraphQL (`userContentEdits`) with the same token; the
+  issue preview's `issues: write` covers it.
 - **No step writes to the repository:** every pull request comes from its author's own account, so no token needs
   `contents: write`.
 - **Reading** (the issue, the pull request, the commit's pull requests, files and branches) worked with

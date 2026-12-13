@@ -50,7 +50,7 @@ func TestLinkNoteWithoutMatches(t *testing.T) {
 	}
 
 	if got := review.LinkNote(review.GitHub, nil, true); !strings.Contains(got,
-		"No open issue holds the schedules of this pull request (any more).") {
+		"No open issue has sealed the schedules of this pull request (any more).") {
 		t.Errorf("an earlier note is updated: %q", got)
 	}
 }

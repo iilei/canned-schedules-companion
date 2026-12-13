@@ -1,9 +1,9 @@
 # Reviews merge requests that change the catalog: every changed schedule file is checked (the core's check plus the
 # catalog's rule that a file is named after its schedule), and one note on the merge request keeps the result up to
 # date. A valid change gets the label, and a merge request with the web editor's default title ("Add new file", as
-# the playground's proposals start) is named after its schedules. A merge request whose schedule an open issue holds
-# (the issue preview's label, the same canonical form) is linked to it, and its description gets "Closes #N", so the
-# merge closes the issue.
+# the playground's proposals start) is named after its schedules. A merge request whose schedule an open issue has
+# sealed (the issue preview's sealed label, the same canonical form) is linked to it, and its description gets
+# "Closes #N", so the merge closes the issue.
 #
 # The flags come from the args file on the target branch, so a merge request can't loosen its own check. The job
 # needs a project access token with the api scope and the Developer role, so it may label and rename merge requests,
@@ -32,8 +32,8 @@ spec:
       description: Added when every changed schedule is valid, removed otherwise. Empty leaves labels alone.
       default: Schedule
     issue-label:
-      description: The label the issue preview sets on issues with a valid schedule. The merge request is linked to the open issue holding its schedule and closes it on merge. Empty links no issues.
-      default: Schedule
+      description: The label the issue preview sets on sealed issues (its sealed-label). The merge request is linked to the open issue whose seal is its schedule and closes it on merge. Empty links no issues.
+      default: Schedule ready
     preview-author:
       description: The username the issue preview posts as, when its token isn't this job's (a Planner token for the preview, a Developer one here). Empty means this job's token user.
       default: ""

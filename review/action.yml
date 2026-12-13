@@ -25,8 +25,8 @@ inputs:
     description: Added when every changed schedule is valid, removed otherwise. Empty leaves labels alone.
     default: Schedule
   issue-label:
-    description: The label the issue preview sets on issues with a valid schedule. The pull request is linked to the open issue holding its schedule and closes it on merge. Empty links no issues.
-    default: Schedule
+    description: The label the issue preview sets on sealed issues (its sealed-label). The pull request is linked to the open issue whose seal is its schedule and closes it on merge. Empty links no issues.
+    default: Schedule ready
   preview-author:
     description: The login the issue preview posts as; only its comments vouch for an issue's schedule.
     default: github-actions[bot]

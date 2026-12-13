@@ -15,6 +15,7 @@ import (
 	cs "github.com/iilei/canned-schedules"
 
 	"github.com/iilei/canned-schedules-companion/internal/preview"
+	"github.com/iilei/canned-schedules-companion/internal/seal"
 )
 
 // linkNote is a note in fakeLinkLab.
@@ -127,17 +128,23 @@ func (f *fakeLinkLab) writeNote(w http.ResponseWriter, r *http.Request, rest str
 	_, _ = w.Write([]byte(`{"id": ` + id + `}`))
 }
 
-// previewComment is the comment the issue preview leaves on an issue with body.
-func previewComment(t *testing.T, body string) string {
+// sealOf is the seal comment the issue preview leaves when Ready is ticked on an issue holding src.
+func sealOf(t *testing.T, src string) string {
 	t.Helper()
 
-	res, err := preview.Render([]byte(body), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, nil, nil,
-		"test")
-	if err != nil || !res.Valid {
-		t.Fatalf("preview: %v, valid %v", err, res.Valid)
+	r, err := cs.Evaluate([]byte(src), nil)
+	if err != nil || !r.Valid() {
+		t.Fatalf("evaluate: %v", err)
 	}
 
-	return string(res.Files[preview.Comment])
+	canonical, err := r.Canonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return seal.Comment(preview.CanonicalDigest(canonical), seal.NewPeople("alice", nil), seal.Version{
+		Tool: "test",
+	}, "merge request")
 }
 
 func TestReviewLinksIssues(t *testing.T) {
@@ -161,12 +168,18 @@ func TestReviewLinksIssues(t *testing.T) {
 
 	f := &fakeLinkLab{
 		description: "Covers the night.",
-		issues:      map[int]string{12: "alice", 13: "carol", 14: "dave"},
+		issues:      map[int]string{12: "alice", 13: "carol", 14: "dave", 15: "erin"},
 		notes: map[string][]linkNote{
-			"issues/12": {{ID: 1, Author: "preview_bot", Body: previewComment(t, issue)}},
-			"issues/13": {{ID: 2, Author: "preview_bot", Body: previewComment(t, other)}},
+			"issues/12": {{ID: 1, Author: "preview_bot", Body: sealOf(t, issue)}},
+			"issues/13": {{ID: 2, Author: "preview_bot", Body: sealOf(t, other)}},
 			// The same digest, but not from the preview's account: it vouches for nothing.
-			"issues/14": {{ID: 3, Author: "dave", Body: previewComment(t, issue)}},
+			"issues/14": {{ID: 3, Author: "dave", Body: sealOf(t, issue)}},
+			// Sealed, then Ready was unticked: no longer final.
+			"issues/15": {
+				{ID: 4, Author: "preview_bot", Body: sealOf(t, issue)},
+				{ID: 5, Author: "preview_bot", Body: seal.UnsealComment(preview.CanonicalDigest(canonical),
+					seal.NewPeople("erin", nil))},
+			},
 		},
 		nextID: 10,
 	}
@@ -194,7 +207,8 @@ func TestReviewLinksIssues(t *testing.T) {
 
 	link := f.notes["merge_requests/2"]
 	if len(link) != 2 || !strings.Contains(link[1].Body, "is the schedule of #12, opened by @alice") ||
-		strings.Contains(link[1].Body, "#13") || strings.Contains(link[1].Body, "#14") {
+		strings.Contains(link[1].Body, "#13") || strings.Contains(link[1].Body, "#14") ||
+		strings.Contains(link[1].Body, "#15") {
 		t.Fatalf("notes on the request: %+v", link)
 	}
 
@@ -224,7 +238,7 @@ func TestReviewLinksIssues(t *testing.T) {
 
 	postReviewTo(t, post...)
 
-	if link = f.notes["merge_requests/2"]; !strings.Contains(link[1].Body, "No open issue holds") {
+	if link = f.notes["merge_requests/2"]; !strings.Contains(link[1].Body, "No open issue has sealed") {
 		t.Errorf("note after the change: %q", link[1].Body)
 	}
 

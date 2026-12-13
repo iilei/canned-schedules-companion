@@ -32,7 +32,7 @@ func renderWithFiddle(t *testing.T, path, base string) (*preview.Result, []byte)
 		t.Fatal(err)
 	}
 
-	res, err := preview.Render(src, "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, nil, "test")
+	res, err := preview.Render(src, "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, nil, false, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,15 @@ func TestFiddleLinkTooLong(t *testing.T) {
 
 	u, _ := preview.ParseFiddleBase("https://schedules.example.com/")
 
-	res, err := preview.Render([]byte(long), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, nil, "test")
+	res, err := preview.Render(
+		[]byte(long),
+		"request.md",
+		&cs.Options{Preview: &cs.PreviewOptions{}},
+		u,
+		nil,
+		false,
+		"test",
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

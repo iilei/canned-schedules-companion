@@ -97,6 +97,7 @@ type rendering struct {
 	fiddle       *url.URL
 	next         *preview.Next
 	outDir, file string
+	ready        bool
 }
 
 // evalFlags are the evaluation flags, with the core CLI's names and meaning, shared by the commands that check.
@@ -156,7 +157,8 @@ func previewRender(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 
-	res, err := preview.Render(src, r.file, r.opts, r.fiddle, r.next, "canned-schedules-companion@"+ownVersion())
+	res, err := preview.Render(src, r.file, r.opts, r.fiddle, r.next, r.ready,
+		"canned-schedules-companion@"+ownVersion())
 	if err != nil {
 		fmt.Fprintln(stderr, "canned-schedules-companion:", err)
 
@@ -193,6 +195,8 @@ func parseRender(args []string, stderr io.Writer) (*rendering, error) {
 	outDir := fs.String("out-dir", "canned-schedule-preview", "where the files go")
 	fiddleRaw := fs.String("fiddle-link-base-uri", "", "the playground your team hosts (recommended): a valid "+
 		"schedule's comment links to it to propose the schedule there; the schedule goes in the URL fragment")
+	ready := fs.Bool("ready", false, "the next step waits for the issue's Ready box (- [x] Ready): until it is "+
+		"ticked, a valid schedule's comment asks for the tick")
 	fiddleLock := fs.Bool("fiddle-link-lock", true, "lock the playground's settings (?lock=1), so the reader edits "+
 		"only the schedule, checked with this run's flags; =false lets the reader change them")
 
@@ -217,7 +221,7 @@ func parseRender(args []string, stderr io.Writer) (*rendering, error) {
 		return nil, err
 	}
 
-	r := &rendering{opts: opts, outDir: *outDir}
+	r := &rendering{opts: opts, outDir: *outDir, ready: *ready}
 
 	if *fiddleRaw != "" {
 		if r.fiddle, err = preview.ParseFiddleBase(*fiddleRaw); err != nil {

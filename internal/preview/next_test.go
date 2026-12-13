@@ -29,7 +29,15 @@ func next(t *testing.T, forge string, exists bool) *preview.Next {
 func renderNext(t *testing.T, src string, n *preview.Next) string {
 	t.Helper()
 
-	res, err := preview.Render([]byte(src), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, nil, n, "test")
+	res, err := preview.Render(
+		[]byte(src),
+		"request.md",
+		&cs.Options{Preview: &cs.PreviewOptions{}},
+		nil,
+		n,
+		false,
+		"test",
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +148,7 @@ func TestNextAndFiddleExclude(t *testing.T) {
 
 	u, _ := url.Parse("https://schedules.example.com/")
 	if _, err := preview.Render([]byte(nightIssue), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u,
-		next(t, playground.GitLab, false), "test"); err == nil {
+		next(t, playground.GitLab, false), false, "test"); err == nil {
 		t.Error("a playground link and direct links exclude each other")
 	}
 }
@@ -174,5 +182,54 @@ func TestParseCanonical(t *testing.T) {
 		if got, gotOK := preview.ParseCanonical(in); gotOK != ok || (ok && got != d) {
 			t.Errorf("%q: %q, %v; want %v", in, got, gotOK, ok)
 		}
+	}
+}
+
+// TestReadyGate: with ready, the next step waits for the issue's Ready box.
+func TestReadyGate(t *testing.T) {
+	t.Parallel()
+
+	opts := &cs.Options{Preview: &cs.PreviewOptions{}}
+	u, _ := url.Parse("https://schedules.example.com/")
+
+	comment := func(body string, ready bool) string {
+		t.Helper()
+
+		res, err := preview.Render([]byte(body), "request.md", opts, u, nil, ready, "test")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(res.Files[preview.Comment])
+	}
+
+	if c := comment(nightIssue+"\n- [ ] Ready\n", true); !strings.Contains(c, "tick **Ready** at the end") ||
+		strings.Contains(c, preview.ProposeLabel) {
+		t.Errorf("unticked: want the request to tick, no link:\n%s", c)
+	}
+
+	if c := comment(nightIssue, true); !strings.Contains(c, "add the line `- [x] Ready`") {
+		t.Errorf("no box: want the line to add:\n%s", c)
+	}
+
+	if c := comment(nightIssue+"\n- [x] Ready\n", true); !strings.Contains(c, preview.ProposeLabel) ||
+		strings.Contains(c, "tick **Ready**") {
+		t.Errorf("ticked: want the playground link:\n%s", c)
+	}
+
+	if c := comment(nightIssue, false); !strings.Contains(c, preview.ProposeLabel) {
+		t.Errorf("without --ready the link shows at once:\n%s", c)
+	}
+
+	// The digest is there either way: it is what Ready seals.
+	if _, ok := preview.ParseCanonical(comment(nightIssue+"\n- [ ] Ready\n", true)); !ok {
+		t.Error("the canonical digest belongs in the comment before the tick too")
+	}
+
+	a, _ := preview.ParseStamp(comment(nightIssue, true))
+	b, _ := preview.ParseStamp(comment(nightIssue, false))
+
+	if a.Args == b.Args {
+		t.Error("--ready changes the comment, so it belongs in the stamp")
 	}
 }

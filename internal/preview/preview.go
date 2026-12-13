@@ -54,9 +54,11 @@ type Result struct {
 // (a playground the team hosts, the recommended setup) a link to it with the canonical form, to propose it there;
 // with next (a catalog without a playground) direct links to the forge's pages. An invalid schedule's comment links
 // to the playground with the text as written, so it shows the errors at their lines. Next and fiddle exclude each
-// other. tool names the program and its version in the comment's stamp. The error is only for unusable options or
+// other. With ready, the next step waits for the issue's Ready box (seal.Ready): until it is ticked, the comment asks
+// for the tick instead. tool names the program and its version in the comment's stamp. The error is only for unusable options or
 // a rendering bug; document problems are in the reports and the comment.
-func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, next *Next, tool string) (*Result, error) {
+func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, next *Next, ready bool, tool string,
+) (*Result, error) {
 	if fiddle != nil && next != nil {
 		return nil, errFiddleAndNext
 	}
@@ -77,7 +79,8 @@ func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, next *Ne
 		return nil, err
 	}
 
-	stamp := Stamp{Body: BodyDigest(src), Tool: ToolName(tool), Args: ArgsDigest(opts, fiddle, next.key(r)...)}
+	stamp := Stamp{Body: BodyDigest(src), Tool: ToolName(tool), Args: ArgsDigest(opts, fiddle, stampExtra(next, r,
+		ready)...)}
 
 	if !res.Schedule {
 		res.Valid = false
@@ -109,15 +112,32 @@ func Render(src []byte, file string, opts *cs.Options, fiddle *url.URL, next *Ne
 		return res, nil
 	}
 
-	if res.Files[Comment], err = validComment(r, res, stamp, opts, fiddle, next); err != nil {
+	gate := ""
+	if ready {
+		gate = readyHint(string(src))
+	}
+
+	if res.Files[Comment], err = validComment(r, res, stamp, opts, fiddle, next, gate); err != nil {
 		return nil, err
 	}
 
 	return res, nil
 }
 
-// validComment is a valid schedule's comment: the canonical form's digest, the report, the preview and the next step.
+// stampExtra is what else changes the comment: the direct links' setup and the Ready gate.
+func stampExtra(next *Next, r *cs.Result, ready bool) []string {
+	extra := next.key(r)
+	if ready {
+		extra = append(extra, "ready")
+	}
+
+	return extra
+}
+
+// validComment is a valid schedule's comment: the canonical form's digest, the report, the preview and the next step,
+// or gate in its place while the Ready box waits for its tick.
 func validComment(r *cs.Result, res *Result, stamp Stamp, opts *cs.Options, fiddle *url.URL, next *Next,
+	gate string,
 ) ([]byte, error) {
 	canonical, err := r.Canonical()
 	if err != nil {
@@ -127,6 +147,8 @@ func validComment(r *cs.Result, res *Result, stamp Stamp, opts *cs.Options, fidd
 	c := comment(stamp, CanonicalDigest(canonical), res.Files[ReportMarkdown], res.Files[ScheduleText])
 
 	switch {
+	case gate != "":
+		c = append(c, gate...)
 	case fiddle != nil:
 		c = append(c, fiddleLine(fiddle, canonical, opts, ProposeLabel)...)
 	case next != nil:

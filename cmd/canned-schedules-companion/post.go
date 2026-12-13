@@ -40,6 +40,7 @@ type links []preview.Link
 
 type postFlags struct {
 	forge, repo, apiURL, author, note, tokenEnv, label string
+	sealedLabel                                        string
 	links                                              links
 	issue                                              int
 	dryRun                                             bool
@@ -157,7 +158,13 @@ func post(f *postFlags, dir string, stdout io.Writer) error {
 		return err
 	}
 
-	return syncLabel(ctx, f, t.client, issue, valid, stdout)
+	if err := syncLabel(ctx, f, t.client, issue, valid, stdout); err != nil {
+		return err
+	}
+
+	return syncSeal(ctx, f, t.client, &sealRun{
+		issue: issue, stamp: stamp, author: t.author, dir: dir, raw: raw, valid: valid,
+	}, stdout)
 }
 
 // upsert leaves a comment with the same stamp alone: the same text, tool and options give the same comment. A
@@ -373,6 +380,8 @@ func parsePost(args []string, stderr io.Writer) (*postFlags, string, error) {
 	fs.StringVar(&f.note, "note", "", "text in parentheses after the links")
 	fs.StringVar(&f.label, "label", "", "added to the issue when the schedule is valid, removed when it isn't "+
 		"(empty: leave labels alone)")
+	fs.StringVar(&f.sealedLabel, "sealed-label", "", "seal the schedule when the issue's Ready box is ticked, and "+
+		"keep this label on sealed issues (empty: no seal); render with --ready")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "read the issue's comments and say what would change, but write nothing")
 
 	if err := fs.Parse(args); err != nil {
@@ -390,8 +399,8 @@ func parsePost(args []string, stderr io.Writer) (*postFlags, string, error) {
 		return nil, "", errors.New("--repo and --issue are required")
 	case explicitAuthor && strings.TrimSpace(f.author) == "":
 		return nil, "", errors.New("--author can't be empty")
-	case f.label != strings.TrimSpace(f.label) || strings.ContainsAny(f.label, "\r\n"):
-		return nil, "", errors.New("--label: one line without leading or trailing spaces")
+	case f.labelsInvalid() != nil:
+		return nil, "", f.labelsInvalid()
 	case fs.NArg() != 1:
 		fmt.Fprint(stderr, usage)
 
@@ -401,6 +410,20 @@ func parsePost(args []string, stderr io.Writer) (*postFlags, string, error) {
 	f.applyDefaults()
 
 	return &f, fs.Arg(0), nil
+}
+
+// labelsInvalid checks --label and --sealed-label.
+func (f *postFlags) labelsInvalid() error {
+	switch {
+	case f.label != strings.TrimSpace(f.label) || strings.ContainsAny(f.label, "\r\n"):
+		return errors.New("--label: one line without leading or trailing spaces")
+	case f.sealedLabel != strings.TrimSpace(f.sealedLabel) || strings.ContainsAny(f.sealedLabel, "\r\n"):
+		return errors.New("--sealed-label: one line without leading or trailing spaces")
+	case f.sealedLabel != "" && strings.EqualFold(f.sealedLabel, f.label):
+		return errors.New("--sealed-label must differ from --label")
+	}
+
+	return nil
 }
 
 // forgeDefaults is the REST API and the token variable a forge verb uses unless told otherwise.

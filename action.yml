@@ -44,6 +44,9 @@ inputs:
   label:
     description: Added to the issue when the schedule is valid, removed when it isn't, so it means "holds a valid schedule". Empty leaves labels alone.
     default: Schedule
+  sealed-label:
+    description: The Ready seal. The next step waits for the issue's Ready box (- [x] Ready); ticking it seals the schedule (a comment naming everyone who worked on it) and adds this label, which the review searches. Empty turns the seal off and shows the next step at once.
+    default: Schedule ready
   dry-run:
     description: true reads the issue's comments and says what would change, but writes no comment. The files are still uploaded.
     default: "false"
@@ -136,6 +139,7 @@ runs:
         VERSION: ${{ inputs.version }}
         FLAG_LINES: ${{ inputs.args }}
         FIDDLE_LINK_BASE_URI: ${{ inputs.fiddle-link-base-uri }}
+        SEALED_LABEL: ${{ inputs.sealed-label }}
         CATALOG_DIR: ${{ inputs.catalog-dir }}
         BRANCH: ${{ inputs.branch }}
         OUT_DIR: ${{ steps.setup.outputs.out-dir }}
@@ -148,6 +152,7 @@ runs:
           case $line in '' | '#'*) continue ;; esac
           args+=("$line")
         done <<< "$FLAG_LINES"
+        if [[ -n $SEALED_LABEL ]]; then args+=(--ready); fi
         if [[ -n $FIDDLE_LINK_BASE_URI ]]; then
           args+=(--fiddle-link-base-uri "$FIDDLE_LINK_BASE_URI")
         else
@@ -208,6 +213,7 @@ runs:
         ISSUE: ${{ inputs.issue }}
         AUTHOR: ${{ inputs.comment-author }}
         LABEL: ${{ inputs.label }}
+        SEALED_LABEL: ${{ inputs.sealed-label }}
         RETENTION_DAYS: ${{ inputs.retention-days }}
         DRY_RUN: ${{ inputs.dry-run }}
         OUT_DIR: ${{ steps.setup.outputs.out-dir }}
@@ -225,6 +231,7 @@ runs:
           --note "kept for $RETENTION_DAYS days; downloading needs a GitHub login"
         )
         if [[ -n $LABEL ]]; then flags+=(--label "$LABEL"); fi
+        if [[ -n $SEALED_LABEL ]]; then flags+=(--sealed-label "$SEALED_LABEL"); fi
         if [[ -n $SVG_URL ]]; then flags+=(--link "Week as SVG=$SVG_URL"); fi
         if [[ -n $FILES_URL ]]; then flags+=(--link "All files=$FILES_URL"); fi
         if [[ $DRY_RUN == true ]]; then flags+=(--dry-run); fi
