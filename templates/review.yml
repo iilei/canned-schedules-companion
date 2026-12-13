@@ -1,7 +1,9 @@
 # Reviews merge requests that change the catalog: every changed schedule file is checked (the core's check plus the
 # catalog's rule that a file is named after its schedule), and one note on the merge request keeps the result up to
 # date. A valid change gets the label, and a merge request with the web editor's default title ("Add new file", as
-# the playground's proposals start) is named after its schedules.
+# the playground's proposals start) is named after its schedules. A merge request whose schedule an open issue holds
+# (the issue preview's label, the same canonical form) is linked to it, and its description gets "Closes #N", so the
+# merge closes the issue.
 #
 # The flags come from the args file on the target branch, so a merge request can't loosen its own check. The job
 # needs a project access token with the api scope and the Developer role, so it may label and rename merge requests,
@@ -29,6 +31,12 @@ spec:
     label:
       description: Added when every changed schedule is valid, removed otherwise. Empty leaves labels alone.
       default: Schedule
+    issue-label:
+      description: The label the issue preview sets on issues with a valid schedule. The merge request is linked to the open issue holding its schedule and closes it on merge. Empty links no issues.
+      default: Schedule
+    preview-author:
+      description: The username the issue preview posts as, when its token isn't this job's (a Planner token for the preview, a Developer one here). Empty means this job's token user.
+      default: ""
     retitle:
       description: Name the merge request after its schedules while it has the web editor's default title.
       type: boolean
@@ -64,6 +72,8 @@ canned-schedule-review:
       value: $[[ inputs.args-file ]]
       expand: false
     CS_LABEL: $[[ inputs.label ]]
+    CS_ISSUE_LABEL: $[[ inputs.issue-label ]]
+    CS_PREVIEW_AUTHOR: $[[ inputs.preview-author ]]
     CS_RETITLE: $[[ inputs.retitle ]]
     CS_API_URL: $[[ inputs.api-url ]]
     CS_TOKEN_VARIABLE: $[[ inputs.token-variable ]]
@@ -148,6 +158,8 @@ canned-schedule-review:
       set -- --forge gitlab --repo "$CI_PROJECT_ID" --merge-request "$CI_MERGE_REQUEST_IID" --head-sha "$CI_COMMIT_SHA" \
         --api-url "$CS_API_URL" --token-env "$CS_TOKEN_VARIABLE"
       if [ -n "$CS_LABEL" ]; then set -- "$@" --label "$CS_LABEL"; fi
+      if [ -n "$CS_ISSUE_LABEL" ]; then set -- "$@" --issue-label "$CS_ISSUE_LABEL"; fi
+      if [ -n "$CS_PREVIEW_AUTHOR" ]; then set -- "$@" --preview-author "$CS_PREVIEW_AUTHOR"; fi
       if [ "$CS_RETITLE" = true ]; then set -- "$@" --retitle; fi
       if [ "$CS_DRY_RUN" = true ]; then set -- "$@" --dry-run; fi
       canned-schedules-companion review post "$@" "$out_dir"

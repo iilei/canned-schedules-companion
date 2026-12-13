@@ -6,7 +6,6 @@ package github
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -188,7 +187,11 @@ func (c *Client) MergeRequest(ctx context.Context, repo string, number int) (*fo
 
 	var got struct {
 		Title string `json:"title"`
-		Head  struct {
+		Body  string `json:"body"`
+		User  struct {
+			Login string `json:"login"`
+		} `json:"user"`
+		Head struct {
 			SHA string `json:"sha"`
 		} `json:"head"`
 		Labels []struct {
@@ -200,7 +203,7 @@ func (c *Client) MergeRequest(ctx context.Context, repo string, number int) (*fo
 		return nil, err
 	}
 
-	out := &forge.MergeRequest{Title: got.Title, SHA: got.Head.SHA}
+	out := &forge.MergeRequest{Title: got.Title, Description: got.Body, Author: got.User.Login, SHA: got.Head.SHA}
 	for _, l := range got.Labels {
 		out.Labels = append(out.Labels, l.Name)
 	}
@@ -228,150 +231,58 @@ func (c *Client) SetMergeRequestTitle(ctx context.Context, repo string, number i
 	return c.do(ctx, http.MethodPatch, base+"/pulls/"+strconv.Itoa(number), map[string]string{"title": title}, nil)
 }
 
-func (e *errStatus) Error() string { return e.err.Error() }
-
-func (e *errStatus) Unwrap() error { return e.err }
-
-// notFound reports whether err is the API's 404.
-func notFound(err error) bool {
-	var s *errStatus
-
-	return errors.As(err, &s) && s.code == http.StatusNotFound
-}
-
-// BranchExists reports whether the branch exists.
-func (c *Client) BranchExists(ctx context.Context, repo, branch string) (bool, error) {
+// SetMergeRequestDescription replaces a pull request's body.
+func (c *Client) SetMergeRequestDescription(ctx context.Context, repo string, number int, description string) error {
 	base, err := repoPath(repo)
-	if err != nil {
-		return false, err
-	}
-
-	err = c.do(ctx, http.MethodGet, base+"/branches/"+url.PathEscape(branch), nil, nil)
-	if notFound(err) {
-		return false, nil
-	}
-
-	return err == nil, err
-}
-
-// File reads a file on a branch; nil without an error means the branch has no such file.
-func (c *Client) File(ctx context.Context, repo, ref, file string) (*forge.File, error) {
-	base, err := repoPath(repo)
-	if err != nil {
-		return nil, err
-	}
-
-	var got struct {
-		Content  string `json:"content"`
-		Encoding string `json:"encoding"`
-		SHA      string `json:"sha"`
-	}
-
-	err = c.do(ctx, http.MethodGet, base+"/contents/"+escapeFilePath(file)+"?ref="+url.QueryEscape(ref), nil, &got)
-	if notFound(err) {
-		return nil, nil //nolint:nilnil // No file is an answer, not an error.
-	}
-
-	if err != nil {
-		return nil, err
-	}
-
-	if got.Encoding != "base64" {
-		return nil, fmt.Errorf("%s: content encoded as %q", file, got.Encoding)
-	}
-
-	raw, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(got.Content, "\n", ""))
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", file, err)
-	}
-
-	return &forge.File{Content: raw, Version: got.SHA}, nil
-}
-
-// CommitFile writes one file to a branch, creating the branch from c.From first when it is set.
-func (c *Client) CommitFile(ctx context.Context, cm *forge.Commit) error {
-	base, err := repoPath(cm.Repo)
 	if err != nil {
 		return err
 	}
 
-	if cm.From != "" {
-		var from struct {
-			Object struct {
-				SHA string `json:"sha"`
-			} `json:"object"`
-		}
-
-		if err := c.do(ctx, http.MethodGet, base+"/git/ref/heads/"+escapeFilePath(cm.From), nil, &from); err != nil {
-			return err
-		}
-
-		ref := map[string]string{"ref": "refs/heads/" + cm.Branch, "sha": from.Object.SHA}
-		if err := c.do(ctx, http.MethodPost, base+"/git/refs", ref, nil); err != nil {
-			return err
-		}
-	}
-
-	payload := map[string]string{
-		"message": cm.Message,
-		"content": base64.StdEncoding.EncodeToString(cm.Content),
-		"branch":  cm.Branch,
-	}
-	if cm.Replace != nil {
-		payload["sha"] = cm.Replace.Version
-	}
-
-	return c.do(ctx, http.MethodPut, base+"/contents/"+escapeFilePath(cm.Path), payload, nil)
+	return c.do(ctx, http.MethodPatch, base+"/pulls/"+strconv.Itoa(number), map[string]string{"body": description}, nil)
 }
 
-// OpenRequest finds the open pull request from the branch, or opens one; it returns the pull request's page and
-// whether it was opened now.
-func (c *Client) OpenRequest(ctx context.Context, r *forge.Request, dryRun bool) (string, bool, error) {
-	base, err := repoPath(r.Repo)
+// IssuesWithLabel lists the repository's open issues that have label, oldest first, at most limit of them. The
+// issues API lists pull requests too; they are left out.
+func (c *Client) IssuesWithLabel(ctx context.Context, repo, label string, limit int) ([]forge.IssueRef, error) {
+	base, err := repoPath(repo)
 	if err != nil {
-		return "", false, err
+		return nil, err
 	}
 
-	owner, _, _ := strings.Cut(r.Repo, "/")
+	var out []forge.IssueRef
 
-	var open []struct {
-		URL string `json:"html_url"`
+	for page := 1; len(out) < limit; page++ {
+		var issues []struct {
+			PullRequest *struct{} `json:"pull_request"`
+			User        struct {
+				Login string `json:"login"`
+			} `json:"user"`
+			Number int `json:"number"`
+		}
+
+		path := fmt.Sprintf("%s/issues?state=open&labels=%s&sort=created&direction=asc&per_page=%d&page=%d",
+			base, url.QueryEscape(label), perPage, page)
+		if err := c.do(ctx, http.MethodGet, path, nil, &issues); err != nil {
+			return nil, err
+		}
+
+		for _, i := range issues {
+			if i.PullRequest == nil {
+				out = append(out, forge.IssueRef{Number: i.Number, Author: i.User.Login})
+			}
+		}
+
+		if len(issues) < perPage {
+			break
+		}
 	}
 
-	q := "?state=open&head=" + url.QueryEscape(owner+":"+r.Branch)
-	if err := c.do(ctx, http.MethodGet, base+"/pulls"+q, nil, &open); err != nil {
-		return "", false, err
-	}
-
-	if len(open) > 0 {
-		return open[0].URL, false, nil
-	}
-
-	if dryRun {
-		return "", true, nil
-	}
-
-	var made struct {
-		URL string `json:"html_url"`
-	}
-
-	payload := map[string]string{"title": r.Title, "head": r.Branch, "base": r.Base, "body": r.Body}
-	if err := c.do(ctx, http.MethodPost, base+"/pulls", payload, &made); err != nil {
-		return "", false, err
-	}
-
-	return made.URL, true, nil
+	return out[:min(len(out), limit)], nil
 }
 
-// escapeFilePath escapes each segment of a repository path, keeping the slashes.
-func escapeFilePath(p string) string {
-	parts := strings.Split(p, "/")
-	for i, s := range parts {
-		parts[i] = url.PathEscape(s)
-	}
+func (e *errStatus) Error() string { return e.err.Error() }
 
-	return strings.Join(parts, "/")
-}
+func (e *errStatus) Unwrap() error { return e.err }
 
 func repoPath(repo string) (string, error) {
 	owner, name, ok := strings.Cut(repo, "/")

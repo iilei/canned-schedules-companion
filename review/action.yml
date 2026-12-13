@@ -5,8 +5,9 @@ branding:
   color: green
 
 # The caller runs it on pull_request (paths: the catalog's *.canned-schedule.md files), checks out with fetch-depth 0,
-# and grants contents: read and pull-requests: write (the title, and the comment and labels the issues API takes for a
-# pull request; issues: write alone is refused for those).
+# and grants contents: read, pull-requests: write (the title, the description's closing references, and the comment
+# and labels the issues API takes for a pull request; issues: write alone is refused for those) and issues: write
+# (reading the labelled issues and noting on the one a pull request answers; not needed with issue-label empty).
 # The flags come from the args file on the base branch, so a pull request can't loosen its own check. Pull requests
 # from forks get a read-only token: the review then goes to the job summary only. Inputs reach the shell only through
 # environment variables, never through ${{ }} inside a script.
@@ -23,6 +24,12 @@ inputs:
   label:
     description: Added when every changed schedule is valid, removed otherwise. Empty leaves labels alone.
     default: Schedule
+  issue-label:
+    description: The label the issue preview sets on issues with a valid schedule. The pull request is linked to the open issue holding its schedule and closes it on merge. Empty links no issues.
+    default: Schedule
+  preview-author:
+    description: The login the issue preview posts as; only its comments vouch for an issue's schedule.
+    default: github-actions[bot]
   retitle:
     description: true names the pull request after its schedules while it has the web editor's default title ("Create night-shift.canned-schedule.md").
     default: "true"
@@ -148,6 +155,8 @@ runs:
         HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         AUTHOR: ${{ inputs.comment-author }}
         LABEL: ${{ inputs.label }}
+        ISSUE_LABEL: ${{ inputs.issue-label }}
+        PREVIEW_AUTHOR: ${{ inputs.preview-author }}
         RETITLE: ${{ inputs.retitle }}
         DRY_RUN: ${{ inputs.dry-run }}
         OUT_DIR: ${{ steps.setup.outputs.out-dir }}
@@ -167,6 +176,7 @@ runs:
           --author "$AUTHOR"
         )
         if [[ -n $LABEL ]]; then flags+=(--label "$LABEL"); fi
+        if [[ -n $ISSUE_LABEL ]]; then flags+=(--issue-label "$ISSUE_LABEL" --preview-author "$PREVIEW_AUTHOR"); fi
         if [[ $RETITLE == true ]]; then flags+=(--retitle); fi
         if [[ $DRY_RUN == true ]]; then flags+=(--dry-run); fi
         mise exec "github:iilei/canned-schedules-companion@$VERSION" -- canned-schedules-companion review post \

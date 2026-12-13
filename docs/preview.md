@@ -20,24 +20,53 @@ Checks one proposal, for example an issue body saved to a file, and writes into 
 
 Files of an earlier run in the same directory are removed first, so a schedule that became invalid leaves no stale
 preview. The comment starts with `<!-- canned-schedules:issue-preview -->`, by which a forge step finds and updates
-its earlier comment.
+its earlier comment. For a valid schedule, its second line holds the digest of the schedule's canonical form,
+`<!-- canned-schedules:canonical sha256:… -->`: the review finds the issue a merge request's schedule comes from by
+it (see [linking issues](review.md#linking-issues)).
 
-### Playground link (opt-in)
+### The next step: a merge request from the author's own account
 
-By default, everything stays in CI and on the forge: the comment carries the report and the text form, and the
-files go where your workflow puts them. Teams that host the canned-schedules preflight page themselves (built with
-the core repo's `mise run web:build`, served from their own GitHub Pages or intranet) can opt in:
+A valid schedule reaches the catalog only through a merge request its author opens; the companion never writes it.
+The comment ends with the way there, in one of two forms.
+
+**With your team's playground (recommended).** Teams that host the canned-schedules playground (built with the
+companion's [`playground build`](playground.md), served from Pages or an intranet) pass its address:
 
 ```sh
 canned-schedules-companion preview render \
-  --fiddle-link-base-uri https://schedules.example.com/preflight/ request.md
+  --fiddle-link-base-uri https://schedules.example.com/playground/ request.md
 ```
 
-The comment then ends with "Try this schedule in the playground and see its week", a link to that page with the
-schedule in the URL fragment (`#doc=`, base64url): the canonical form of a valid schedule, the schedule as written
-otherwise, so the playground shows the errors at their lines. Browsers never send the fragment to the server, so
-the schedule stays in the reader's browser even on your own host. The base must be `https` without a fragment; a
+A valid schedule's comment then ends with "Next step: open this schedule in the playground and click Propose, from
+your own account", a link to that page with the canonical form in the URL fragment (`#doc=`, base64url). The
+playground knows whether the file exists, copies the schedule where a forge can't prefill it, and points
+non-members to a fork. A schedule with errors gets "Try this schedule in the playground and see its week" with the
+text as written, so the playground shows the errors at their lines. Browsers never send the fragment to the server,
+so the schedule stays in the reader's browser even on your own host. The base must be `https` without a fragment; a
 query is kept (e.g. `?theme=dark`). A link longer than 32 KiB is left out with a notice.
+
+**Without a playground (discouraged).** Direct links to the forge's pages for the catalog's target branch:
+
+```sh
+canned-schedules-companion preview render \
+  --forge gitlab --server-url https://gitlab.example.com --project group/catalog --branch main \
+  --catalog-dir schedules --repo-root path/to/checkout request.md
+```
+
+`--repo-root` is a checkout of `--branch`, where `--catalog-dir` shows whether the schedule's file
+(`<catalog-dir>/<file name of the H1>`) exists:
+
+- **A new schedule:** "Create a merge request" (a pull request on GitHub), the forge's new-file page prefilled with
+  the folder, the file name and the canonical form.
+- **A schedule the catalog has:** neither forge prefills an existing file's edit page, so the comment links to it and
+  holds the canonical form to copy ("Schedule to copy").
+- **Too long for a link** (over 8,000 bytes; GitLab refuses longer addresses): the empty new-file page and the text
+  to copy.
+
+`--forge` and `--fiddle-link-base-uri` exclude each other. The public preflight page is no fallback: it has no
+`site.json`, so no Propose button, and it runs the newest canned-schedules rather than your catalog's version.
+
+### The playground's flags and lock
 
 The link also carries the run's options, so the playground checks the schedule as the run did:
 `?sample-interval=` and `?downsample=` (they replace the base's), and the other flags as `?arg=`, one argument

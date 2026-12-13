@@ -1,8 +1,9 @@
 # canned-schedules-companion
 
 The lifecycle around [canned-schedules](https://github.com/iilei/canned-schedules) in a schedule catalog: feedback on
-a proposed schedule, a playground for the catalog, a review of every merge request, promotion of an approved issue,
-and publishing what a merge request merged, tied to its review by digest. Housekeeping is planned.
+a proposed schedule, a playground for the catalog, a review of every merge request, and publishing what a merge
+request merged, tied to its review by digest. Housekeeping is planned. Every merge request comes from its author's own
+account: the companion checks, comments and links issues to merge requests, but never writes a schedule.
 
 ## Design
 
@@ -16,7 +17,6 @@ and publishing what a merge request merged, tied to its review by digest. Housek
   | issue preview | `preview render`   | `preview post`                  |
   | playground    | `playground build` |                                 |
   | review        | `review render`    | `review post`                   |
-  | promotion     | `promote prepare`  | `promote open`                  |
   | publishing    | `publish prepare`  | `publish fetch`, `publish post` |
   | editor kit    | `editor-kit check` |                                 |
   | housekeeping  | `housekeep check`  | `housekeep retire` (planned)    |
@@ -33,7 +33,6 @@ and publishing what a merge request merged, tied to its review by digest. Housek
 preview
 playground
 review
-promote
 publish
 editor-kit
 :::

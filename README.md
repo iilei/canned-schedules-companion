@@ -3,8 +3,9 @@
 [![docs](https://img.shields.io/badge/docs-iilei.github.io-0969da)](https://iilei.github.io/canned-schedules-companion/)
 
 The lifecycle around [canned-schedules](https://github.com/iilei/canned-schedules) in a schedule catalog: feedback on
-a proposed schedule, a playground for the catalog, a review of every merge request, promotion of an approved issue,
-and publishing what a merge request merged, tied to its review by digest. Housekeeping is planned.
+a proposed schedule, a playground for the catalog, a review of every merge request, and publishing what a merge
+request merged, tied to its review by digest. Housekeeping is planned. Every merge request comes from its author's own
+account: the companion checks, comments and links issues to merge requests, but never writes a schedule.
 
 One binary, local first: every step has a local part that only reads and writes files, and a thin forge part that
 posts, opens or uploads. GitHub Actions and GitLab CI/CD components install the binary and run it.
@@ -14,7 +15,6 @@ posts, opens or uploads. GitHub Actions and GitLab CI/CD components install the 
 | issue preview | `preview render`   | `preview post`                  | [preview](https://iilei.github.io/canned-schedules-companion/preview.html)       |
 | playground    | `playground build` |                                 | [playground](https://iilei.github.io/canned-schedules-companion/playground.html) |
 | review        | `review render`    | `review post`                   | [review](https://iilei.github.io/canned-schedules-companion/review.html)         |
-| promotion     | `promote prepare`  | `promote open`                  | [promotion](https://iilei.github.io/canned-schedules-companion/promote.html)     |
 | publishing    | `publish prepare`  | `publish fetch`, `publish post` | [publishing](https://iilei.github.io/canned-schedules-companion/publish.html)    |
 
 ## Documentation

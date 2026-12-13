@@ -84,9 +84,23 @@ type propose struct {
 	Fork   string `json:"fork,omitempty"`
 }
 
-// SiteJSON writes site.json for o and checks it with the core (cannedschedules.CheckSite), so a playground never
-// ships a setup its page would ignore.
-func SiteJSON(o *Options) ([]byte, error) {
+// Targets are the forge's pages a schedule is proposed on, with the placeholders {path}, {content} and {name} the
+// core's page fills (encodeURIComponent; {path} keeps its slashes). Edit takes no content: neither forge prefills
+// an existing file's edit page, so the schedule is copied and pasted there.
+type Targets struct {
+	// Create is the new-file page, prefilled with the file's path and content.
+	Create string
+	// Edit is an existing file's edit page.
+	Edit string
+	// Issue is the new-issue page, prefilled with a title and a description.
+	Issue string
+	// Fork is the page that forks the project.
+	Fork string
+}
+
+// ProposeTargets are o's forge pages for proposals: the URLs site.json carries, and the direct links of the issue
+// preview for catalogs without a playground.
+func ProposeTargets(o *Options) (*Targets, error) {
 	base, err := projectURL(o)
 	if err != nil {
 		return nil, err
@@ -97,6 +111,44 @@ func SiteJSON(o *Options) ([]byte, error) {
 	}
 
 	branch := escapePath(o.Branch)
+
+	if o.Forge == GitLab {
+		// GitLab's edit page drops ?content=: its editor loads the stored file through the API.
+		return &Targets{
+			Create: base + "/-/new/" + branch + "?file_name={path}&content={content}",
+			Edit:   base + "/-/edit/" + branch + "/{path}",
+			Issue:  base + "/-/issues/new?issue[title]={name}&issue[description]={content}",
+			Fork:   base + "/-/forks/new",
+		}, nil
+	}
+
+	// GitHub's edit page takes no content either.
+	return &Targets{
+		Create: base + "/new/" + branch + "?filename={path}&value={content}",
+		Edit:   base + "/edit/" + branch + "/{path}",
+		Issue:  base + "/issues/new?title={name}&body={content}",
+		Fork:   base + "/fork",
+	}, nil
+}
+
+// Fill puts path and content into a target the way the core's page does: content with encodeURIComponent, path
+// with each segment escaped and its slashes kept.
+func Fill(target, path, content string) string {
+	return strings.NewReplacer("{path}", escapePath(path), "{content}", encodeURIComponent(content)).Replace(target)
+}
+
+// encodeURIComponent is JavaScript's: a space becomes %20, not +.
+func encodeURIComponent(s string) string {
+	return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
+}
+
+// SiteJSON writes site.json for o and checks it with the core (cannedschedules.CheckSite), so a playground never
+// ships a setup its page would ignore.
+func SiteJSON(o *Options) ([]byte, error) {
+	t, err := ProposeTargets(o)
+	if err != nil {
+		return nil, err
+	}
 
 	s := site{Name: o.Name, Args: o.Args, Catalog: catalog{Dir: o.CatalogDir, Names: o.Names}}
 	if s.Args == nil {
@@ -111,30 +163,10 @@ func SiteJSON(o *Options) ([]byte, error) {
 		s.Catalog.Names = []string{}
 	}
 
-	switch o.Forge {
-	case GitLab:
-		// GitLab's edit page drops ?content=: its editor loads the stored file through the API. So the page
-		// copies the schedule and opens the edit page, as on GitHub.
-		s.Propose = propose{
-			Create: base + "/-/new/" + branch + "?file_name={path}&content={content}",
-			Update: map[string]any{"url": base + "/-/edit/" + branch + "/{path}", "prefill": false},
-			Issue:  base + "/-/issues/new?issue[title]={name}&issue[description]={content}",
-		}
-
-		if o.Fork {
-			s.Propose.Fork = base + "/-/forks/new"
-		}
-	default:
-		// GitHub's edit page takes no content: the page copies the schedule and opens it.
-		s.Propose = propose{
-			Create: base + "/new/" + branch + "?filename={path}&value={content}",
-			Update: map[string]any{"url": base + "/edit/" + branch + "/{path}", "prefill": false},
-			Issue:  base + "/issues/new?title={name}&body={content}",
-		}
-
-		if o.Fork {
-			s.Propose.Fork = base + "/fork"
-		}
+	// The page copies the schedule and opens the edit page, since neither forge prefills it.
+	s.Propose = propose{Create: t.Create, Update: map[string]any{"url": t.Edit, "prefill": false}, Issue: t.Issue}
+	if o.Fork {
+		s.Propose.Fork = t.Fork
 	}
 
 	var buf bytes.Buffer

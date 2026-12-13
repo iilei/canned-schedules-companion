@@ -15,7 +15,8 @@ import (
 
 // linkRe finds the playground link in a comment and captures the address and the document.
 var linkRe = regexp.MustCompile(
-	`\n\[` + regexp.QuoteMeta(preview.FiddleLabel) + `\]\(([^)#]*)#doc=([A-Za-z0-9_-]*)\)\n`,
+	`\n\[(?:` + regexp.QuoteMeta(preview.FiddleLabel) + `|` + regexp.QuoteMeta(preview.ProposeLabel) +
+		`)\]\(([^)#]*)#doc=([A-Za-z0-9_-]*)\)\n`,
 )
 
 func renderWithFiddle(t *testing.T, path, base string) (*preview.Result, []byte) {
@@ -31,7 +32,7 @@ func renderWithFiddle(t *testing.T, path, base string) (*preview.Result, []byte)
 		t.Fatal(err)
 	}
 
-	res, err := preview.Render(src, "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, "test")
+	res, err := preview.Render(src, "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, nil, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestFiddleLinkValid(t *testing.T) {
 		t.Errorf("the linked document must evaluate cleanly: %v", err)
 	}
 
-	if !strings.HasSuffix(string(res.Files[preview.Comment]), "</details>\n\n["+preview.FiddleLabel+"]("+addr+"#doc="+
+	if !strings.HasSuffix(string(res.Files[preview.Comment]), "</details>\n\n["+preview.ProposeLabel+"]("+addr+"#doc="+
 		base64.RawURLEncoding.EncodeToString([]byte(doc))+")\n") {
 		t.Errorf("the link comes last, after the preview:\n%s", res.Files[preview.Comment])
 	}
@@ -103,7 +104,7 @@ func TestFiddleLinkTooLong(t *testing.T) {
 
 	u, _ := preview.ParseFiddleBase("https://schedules.example.com/")
 
-	res, err := preview.Render([]byte(long), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, "test")
+	res, err := preview.Render([]byte(long), "request.md", &cs.Options{Preview: &cs.PreviewOptions{}}, u, nil, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

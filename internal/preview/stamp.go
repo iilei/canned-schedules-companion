@@ -80,9 +80,9 @@ func BodyDigest(src []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// ArgsDigest is the SHA-256 of the effective options and the playground link's base: everything besides the proposal
-// that changes the comment. Spelling a flag differently gives the same digest.
-func ArgsDigest(opts *cs.Options, fiddle *url.URL) string {
+// ArgsDigest is the SHA-256 of the effective options, the playground link's base and what else changes the comment
+// (extra: the direct links' setup). Spelling a flag differently gives the same digest.
+func ArgsDigest(opts *cs.Options, fiddle *url.URL, extra ...string) string {
 	var base string
 	if fiddle != nil {
 		base = fiddle.String()
@@ -92,7 +92,8 @@ func ArgsDigest(opts *cs.Options, fiddle *url.URL) string {
 	raw, _ := json.Marshal(struct {
 		Options *cs.Options `json:"options"`
 		Fiddle  string      `json:"fiddle"`
-	}{opts, base})
+		Extra   []string    `json:"extra,omitempty"`
+	}{opts, base, extra})
 
 	sum := sha256.Sum256(raw)
 
