@@ -142,7 +142,7 @@ func sealOf(t *testing.T, src string) string {
 		t.Fatal(err)
 	}
 
-	return seal.Comment(preview.CanonicalDigest(canonical), seal.NewPeople("alice", nil), seal.Version{
+	return seal.Comment(preview.CanonicalDigest(canonical), "", seal.NewPeople("alice", nil), seal.Version{
 		Tool: "test",
 	}, "merge request")
 }

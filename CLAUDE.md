@@ -178,6 +178,23 @@ talks to a forge lives here.
     state through `Comments` (marker prefix `seal.Prefix`) and matches only the sealed digest.
   - **Wrappers:** one input, `sealed-label` (default `Schedule ready`), turns on both `--ready` and
     `--sealed-label`; empty keeps the v0.4.0 behaviour. CI's action jobs run v0.5.0 with the seal on.
+  - **A version change carries seals over, without a freeze (decided and built 2026-12-13, replacing a planned
+    freeze and recording runs):** the maintainer changes the pin or `canned-schedules.args` in a merge request, as
+    always; no window, no announcement. A run straddling the change only writes comments and labels, which the next
+    event's run corrects, and the names come from the forge's history, so nothing is lost.
+    - **The rules a seal was checked under** are a digest of the core's version, the `schema-version` and the
+      `constraints` of the run's `schedule.json` (what decides validity; display settings stay out, so a palette
+      change doesn't touch seals): `sealRules`, recorded in the seal's marker as `rules=sha256:…`. Seals from v0.5.x
+      have no rules field and count as checked under other rules.
+    - **Another run's rules and a ticked box:** the same canonical digest under the new rules carries the seal over
+      (a new seal record by the bot, `CarryOverComment`, nobody mentioned); a different one lapses it
+      (`KindLapse`, `LapseComment`, mentioning the actor), and the sealed label goes. A lapsed seal waits for the
+      untick (`Acknowledge`, recorded as an unseal), so the next tick is deliberate and seals under the current rules.
+    - **A schedule invalid under the new rules** has no rules to compare (no `schedule.json`), so it gets the usual
+      after-seal note; the seal stands until Ready is unticked.
+    - **The review follows on its own:** it matches the newest seal record, which after a carry-over is the bot's.
+    - Tests: the decision table in `internal/seal`, and `TestSealCarryOver` (a v0.5.x seal carried over once; a seal
+      under other rules lapsing after an edit, waiting while ticked, acknowledged on the untick, sealed on the tick).
   - **Forge clients** gained `Comments` (marked, by author), `Comment` (always a new one), `DescriptionEdits`; the
     GitHub client's `doURL` reaches GraphQL (`/graphql`, or `/api/graphql` beside `/api/v3`).
 - **`publish fetch` (implemented 2026-11-22, step 3's forge part, read-only):** `forge.Merged` from each client's
@@ -467,9 +484,8 @@ a release has the direct links, then drops it.
 ### Phase 2: the Ready seal
 
 Built 2026-12-13 and released in v0.5.0, see "The Ready seal" under Decisions; the core's issue templates end in
-`- [ ] Ready` (core #156), and the local GitLab passed a live check. Still to do: a live check on
-`canned-schedules-demo` (GitHub's GraphQL edit history with the workflow token); carrying seals over a version
-change (as under "Ideas", decided 2026-12-13 instead of a freeze).
+`- [ ] Ready` (core #156), and it passed live checks on the local GitLab and on `canned-schedules-demo` (#28).
+Seals carry over a version change (built after v0.5.1, see the same section).
 
 ### Example issue links
 
@@ -501,20 +517,6 @@ them into new-issue links, the title the example's name, the description its can
   - **The version is readable in the audit trail:** the seal states the tool and its version, the `schema-version`
     and the flags' digest in plain words (`sealed with canned-schedules 0.3.12, schema 2026-11-18, flags
     sha256:…`), in the comment and in the event record, not only inside the stamp's hashes.
-  - **A version change carries seals over, without a freeze (decided 2026-12-13, replacing a planned freeze and
-    recording runs):** the maintainer changes the pin or `canned-schedules.args` in a merge request, as always; no
-    window, no announcement. A run straddling the change only writes comments and labels, which the next event's run
-    corrects, and the names come from the forge's history, so nothing is lost. When `preview post` finds a seal whose
-    version or options digest differ from its own (both readable in the seal comment, so the seal marker gains them),
-    it checks the issue text again under the new rules:
-    - still valid, the same canonical digest and no unacknowledged edit after the seal: a short note carries the seal
-      over ("sealed under 0.5.1, still valid under 0.6.0"), as a new seal record by the bot;
-    - otherwise a note that the seal no longer holds, saying what changed (now invalid, or a different canonical form),
-      and asking for Ready to be ticked again.
-    - **The review follows:** a new core can write the canonical form differently, so a merge request opened after the
-      change only matches the carried-over record. When the canonical form differs, the bot can't re-seal on its own
-      (the person sealed the schedule, not a hash), so the note asks for the tick.
-    - Not built yet; tests for both outcomes, and for a seal from v0.5.x without version fields in its marker.
   - "Ready" means the authors are done, not approved: anyone allowed to edit the issue can tick it. Approval stays in
     the merge request.
 - **Contribution modes, `open` and `strict`:** one catalog setting that decides what the review requires beyond the

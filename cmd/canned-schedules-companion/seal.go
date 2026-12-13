@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,9 +47,10 @@ func syncSeal(ctx context.Context, f *postFlags, c client, s *sealRun, stdout io
 		return errors.New("this forge client can't seal")
 	}
 
-	digest := ""
+	digest, rules := "", ""
 	if s.valid {
 		digest, _ = preview.ParseCanonical(string(s.raw))
+		rules = sealRules(s.dir)
 	}
 
 	_, ticked := seal.Ready(s.issue.Body)
@@ -65,10 +69,10 @@ func syncSeal(ctx context.Context, f *postFlags, c client, s *sealRun, stdout io
 	}
 
 	state := seal.Current(records)
-	action := seal.Decide(state, ticked, digest)
+	action := seal.Decide(state, ticked, digest, rules)
 
 	if action != seal.None {
-		if state, err = postSeal(ctx, f, sc, s, state, action, digest, stdout); err != nil {
+		if state, err = postSeal(ctx, f, sc, s, state, action, digest, rules, stdout); err != nil {
 			return err
 		}
 	}
@@ -77,8 +81,10 @@ func syncSeal(ctx context.Context, f *postFlags, c client, s *sealRun, stdout io
 }
 
 // postSeal writes the comment action calls for and returns the state after it.
+//
+//nolint:cyclop // One case per action.
 func postSeal(ctx context.Context, f *postFlags, sc sealClient, s *sealRun, state seal.State, action seal.Action,
-	digest string, stdout io.Writer,
+	digest, rules string, stdout io.Writer,
 ) (seal.State, error) {
 	edits, err := sc.DescriptionEdits(ctx, f.repo, f.issue)
 	if err != nil {
@@ -89,13 +95,23 @@ func postSeal(ctx context.Context, f *postFlags, sc sealClient, s *sealRun, stat
 
 	var body, what string
 
+	v := seal.Version{Tool: s.stamp.Tool, Core: coreVersion(), Schema: schemaVersion(s.dir), Options: s.stamp.Args}
+
 	switch action {
 	case seal.Seal:
-		v := seal.Version{Tool: s.stamp.Tool, Core: coreVersion(), Schema: schemaVersion(s.dir), Options: s.stamp.Args}
-		body, what = seal.Comment(digest, people, v, mergeRequestWord(f.forge)), "sealed "+digest
-		state = seal.State{Sealed: digest}
+		body, what = seal.Comment(digest, rules, people, v, mergeRequestWord(f.forge)), "sealed "+digest
+		state = seal.State{Sealed: digest, Rules: rules}
 	case seal.Unseal:
 		body, what = seal.UnsealComment(state.Sealed, people), "unsealed "+state.Sealed
+		state = seal.State{}
+	case seal.CarryOver:
+		body, what = seal.CarryOverComment(digest, rules, v), "carried the seal of "+digest+" over to new rules"
+		state = seal.State{Sealed: digest, Rules: rules}
+	case seal.Lapse:
+		body, what = seal.LapseComment(state.Sealed, digest, people, v), "let the seal of "+state.Sealed+" lapse"
+		state = seal.State{Lapsed: state.Sealed}
+	case seal.Acknowledge:
+		body, what = seal.AcknowledgeComment(state.Lapsed, people), "acknowledged the untick"
 		state = seal.State{}
 	default:
 		body, what = seal.AfterSealComment(
@@ -150,6 +166,34 @@ func schemaVersion(dir string) string {
 	}
 
 	return out.SchemaVersion
+}
+
+// sealRules is the digest of the rules a valid schedule was checked under: the core's version, the schema-version and
+// the constraints in the schedule.json preview render wrote, which are what decide validity. Display settings stay
+// out, so a new palette doesn't touch a seal. "" without the file.
+func sealRules(dir string) string {
+	raw, err := os.ReadFile(filepath.Join(dir, preview.ScheduleJSON)) //nolint:gosec // The directory is the caller's.
+	if err != nil {
+		return ""
+	}
+
+	var out struct {
+		SchemaVersion string          `json:"schema-version"`
+		Constraints   json.RawMessage `json:"constraints"`
+	}
+
+	if json.Unmarshal(raw, &out) != nil || len(out.Constraints) == 0 {
+		return ""
+	}
+
+	var constraints bytes.Buffer
+	if json.Compact(&constraints, out.Constraints) != nil {
+		return ""
+	}
+
+	sum := sha256.Sum256([]byte(coreVersion() + "\n" + out.SchemaVersion + "\n" + constraints.String()))
+
+	return "sha256:" + hex.EncodeToString(sum[:])
 }
 
 // mergeRequestWord is what the forge calls a merge request.

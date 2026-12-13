@@ -41,7 +41,7 @@ func TestReady(t *testing.T) {
 func TestParse(t *testing.T) {
 	t.Parallel()
 
-	for _, kind := range []string{seal.KindSeal, seal.KindUnseal, seal.KindAfterSeal} {
+	for _, kind := range []string{seal.KindSeal, seal.KindUnseal, seal.KindAfterSeal, seal.KindLapse} {
 		r, ok := seal.Parse(seal.Marker(kind, digestA) + "\r\ntext")
 		if !ok || r.Kind != kind || r.Digest != digestA {
 			t.Errorf("%s: %+v, %v", kind, r, ok)
@@ -53,6 +53,9 @@ func TestParse(t *testing.T) {
 		seal.Marker("sealed", digestA),
 		seal.Marker(seal.KindSeal, "sha256:abc"),
 		seal.Marker(seal.KindSeal, strings.ToUpper(digestA)),
+		seal.Marker(seal.KindSeal, digestA+" rules=sha256:abc"),
+		seal.Marker(seal.KindUnseal, digestA+" rules=sha256:"+strings.Repeat("1", 64)), // rules only on a seal
+		seal.Marker(seal.KindSeal, digestA+" x y"),
 		"<!-- canned-schedules:issue-preview sha256=… -->",
 	} {
 		if _, ok := seal.Parse(bad); ok {
@@ -64,48 +67,78 @@ func TestParse(t *testing.T) {
 func TestCurrentAndDecide(t *testing.T) {
 	t.Parallel()
 
+	var (
+		rulesA = "sha256:" + strings.Repeat("1", 64)
+		rulesB = "sha256:" + strings.Repeat("2", 64)
+		sealA  = seal.Record{Kind: seal.KindSeal, Digest: digestA, Rules: rulesA}
+		old    = seal.Record{Kind: seal.KindSeal, Digest: digestA} // from before rules were recorded
+		flagB  = seal.Record{Kind: seal.KindAfterSeal, Digest: digestB}
+		lapseA = seal.Record{Kind: seal.KindLapse, Digest: digestA}
+		unseal = seal.Record{Kind: seal.KindUnseal, Digest: digestA}
+	)
+
 	for _, c := range []struct {
 		name    string
 		records []seal.Record
 		ticked  bool
 		digest  string
+		rules   string
 		want    seal.Action
 	}{
-		{"nothing yet, not ticked", nil, false, digestA, seal.None},
-		{"ticked", nil, true, digestA, seal.Seal},
-		{"ticked, invalid", nil, true, "", seal.None},
-		{"sealed, same", []seal.Record{{seal.KindSeal, digestA}}, true, digestA, seal.None},
-		{"sealed, changed", []seal.Record{{seal.KindSeal, digestA}}, true, digestB, seal.AfterSeal},
-		{"sealed, now invalid", []seal.Record{{seal.KindSeal, digestA}}, true, "", seal.AfterSeal},
+		{"nothing yet, not ticked", nil, false, digestA, rulesA, seal.None},
+		{"ticked", nil, true, digestA, rulesA, seal.Seal},
+		{"ticked, invalid", nil, true, "", "", seal.None},
+		{"sealed, same", []seal.Record{sealA}, true, digestA, rulesA, seal.None},
+		{"sealed, changed", []seal.Record{sealA}, true, digestB, rulesA, seal.AfterSeal},
+		{"sealed, now invalid", []seal.Record{sealA}, true, "", "", seal.AfterSeal},
+		{"changed, flagged", []seal.Record{sealA, flagB}, true, digestB, rulesA, seal.None},
+		{"changed back", []seal.Record{sealA, flagB}, true, digestA, rulesA, seal.None},
+		{"unticked", []seal.Record{sealA}, false, digestB, rulesA, seal.Unseal},
+		{"unsealed, ticked again", []seal.Record{sealA, unseal}, true, digestB, rulesA, seal.Seal},
+		// New rules.
+		{"new rules, same schedule", []seal.Record{sealA}, true, digestA, rulesB, seal.CarryOver},
+		{"new rules, other schedule", []seal.Record{sealA}, true, digestB, rulesB, seal.Lapse},
+		{"new rules, flagged edit", []seal.Record{sealA, flagB}, true, digestB, rulesB, seal.Lapse},
+		{"new rules, now invalid", []seal.Record{sealA}, true, "", "", seal.AfterSeal},
+		{"new rules, unticked", []seal.Record{sealA}, false, digestA, rulesB, seal.Unseal},
+		{"old seal, same schedule", []seal.Record{old}, true, digestA, rulesA, seal.CarryOver},
 		{
-			"changed, flagged",
-			[]seal.Record{{seal.KindSeal, digestA}, {seal.KindAfterSeal, digestB}},
-			true, digestB,
-			seal.None,
-		},
-		{
-			"changed back",
-			[]seal.Record{{seal.KindSeal, digestA}, {seal.KindAfterSeal, digestB}},
+			"carried over",
+			[]seal.Record{old, {Kind: seal.KindSeal, Digest: digestA, Rules: rulesA}},
 			true, digestA,
-			seal.None,
+			rulesA, seal.None,
 		},
-		{"unticked", []seal.Record{{seal.KindSeal, digestA}}, false, digestB, seal.Unseal},
-		{
-			"unsealed, ticked again",
-			[]seal.Record{{seal.KindSeal, digestA}, {seal.KindUnseal, digestA}},
-			true, digestB,
-			seal.Seal,
-		},
+		// A lapsed seal waits for the untick, then the next tick seals again.
+		{"lapsed, still ticked", []seal.Record{sealA, lapseA}, true, digestB, rulesB, seal.None},
+		{"lapsed, unticked", []seal.Record{sealA, lapseA}, false, digestB, rulesB, seal.Acknowledge},
+		{"acknowledged, ticked", []seal.Record{sealA, lapseA, unseal}, true, digestB, rulesB, seal.Seal},
 	} {
-		if got := seal.Decide(seal.Current(c.records), c.ticked, c.digest); got != c.want {
+		if got := seal.Decide(seal.Current(c.records), c.ticked, c.digest, c.rules); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 
 	// An invalid schedule after the seal is flagged once, like any other change.
 	flagged, _ := seal.Parse(seal.AfterSealComment(digestA, "", seal.NewPeople("bob", nil), "merge request"))
-	if got := seal.Decide(seal.Current([]seal.Record{{seal.KindSeal, digestA}, flagged}), true, ""); got != seal.None {
+	if got := seal.Decide(seal.Current([]seal.Record{sealA, flagged}), true, "", ""); got != seal.None {
 		t.Errorf("an invalid schedule flagged once is flagged again: %v", got)
+	}
+
+	// The records the comments write read back as their records.
+	v := seal.Version{Tool: "t"}
+	for _, c := range []struct {
+		comment string
+		want    seal.Record
+	}{
+		{seal.Comment(digestA, rulesA, seal.NewPeople("a", nil), v, "merge request"), sealA},
+		{seal.Comment(digestA, "", seal.NewPeople("a", nil), v, "merge request"), old},
+		{seal.CarryOverComment(digestA, rulesB, v), seal.Record{Kind: seal.KindSeal, Digest: digestA, Rules: rulesB}},
+		{seal.LapseComment(digestA, digestB, seal.NewPeople("a", nil), v), lapseA},
+		{seal.AcknowledgeComment(digestA, seal.NewPeople("a", nil)), unseal},
+	} {
+		if got, ok := seal.Parse(c.comment); !ok || got != c.want {
+			t.Errorf("%q: %+v, want %+v", c.comment, got, c.want)
+		}
 	}
 }
 
@@ -130,7 +163,7 @@ func TestComments(t *testing.T) {
 		Tool: "canned-schedules-companion@0.4.1", Core: "v0.3.10", Schema: "2026-11-18", Options: "0123",
 	}
 
-	c := seal.Comment(digestA, p, v, "merge request")
+	c := seal.Comment(digestA, "", p, v, "merge request")
 
 	for _, want := range []string{
 		seal.Marker(seal.KindSeal, digestA) + "\n",

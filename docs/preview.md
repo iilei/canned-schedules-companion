@@ -159,6 +159,19 @@ description", "marked the checklist item **Ready** as completed"), on GitHub the
 (`userContentEdits`, read through GraphQL with the same token). So nothing is recorded per event, and a run that
 gives way to a newer one loses nothing. The person who ticked is the author of the newest edit.
 
+**A new version or new flags** need no downtime. Each seal records the rules it was checked under: the core's
+version, the schema version and the constraints that decide validity (states, sample interval, base rules, alert
+pattern; colours and other display settings don't count). The first run under other rules, on the next edit of the
+issue, checks the issue again:
+
+- **Still the same schedule, still valid:** a note carries the seal over, without mentioning anyone.
+- **A different canonical form** (edited after the seal, or written differently by the new version): the seal
+  lapses, with a note mentioning who made the change, and the sealed label goes. Untick Ready, then tick it again to
+  seal the schedule under the current rules.
+- **No longer valid:** the usual note for a change after the seal; fix the schedule, then untick and tick Ready.
+
+Seals written by v0.5.0 and v0.5.1 have no recorded rules, so they are checked again once, on the next edit.
+
 The wrappers turn the seal on with their `sealed-label` input (default `Schedule ready`); an empty value shows the
 next step at once, as before.
 
