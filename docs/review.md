@@ -53,8 +53,8 @@ project access token with the Developer role to label and rename merge requests 
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.3.14/templates/review.yml
-    integrity: sha256-aoBRB6LY72WOEhClWED/kM7AEkthPFBZ2s7B9wak78g=
+  - remote: https://raw.githubusercontent.com/iilei/canned-schedules-companion/refs/tags/v0.4.0/templates/review.yml
+    integrity: sha256-oqvNlYJLxzURi1ra9iqzrhde/jJA+oKBDNGGxS1uSZc=
 ```
 
 ## Linking issues

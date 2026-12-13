@@ -330,6 +330,9 @@ talks to a forge lives here.
   (2026-11-09):** all smoke tests and `release:verify` passed, and `mise use
   github:iilei/canned-schedules-companion@0.1.0` installs it with the attestation verified. The `release`
   environment (deployments limited to `v*` tags) holds `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` of the core's key.
+  **Breaking changes lead the notes (2026-12-13, for `v0.4.0`):** the changelog's first group, "Breaking changes",
+  takes every `<type>!:` commit, so a release that removes something (promotion) says so before its features. Until
+  1.0 a breaking change raises the minor, as in the core.
 - **Composite action at the repo root (implemented 2026-11-18, first released in `v0.1.1`):** `action.yml`, for
   GitHub's issue preview. It
   installs the release through `jdx/mise-action` (attestation verified, no cache), runs `preview render`, uploads
