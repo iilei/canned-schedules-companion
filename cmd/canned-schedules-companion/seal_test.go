@@ -14,6 +14,9 @@ import (
 	"sync"
 	"testing"
 
+	cs "github.com/iilei/canned-schedules"
+
+	"github.com/iilei/canned-schedules-companion/internal/preview"
 	"github.com/iilei/canned-schedules-companion/internal/seal"
 )
 
@@ -240,5 +243,131 @@ func TestPreviewSeal(t *testing.T) {
 
 	if bot := lab.bot(); !strings.Contains(bot[len(bot)-1], "@frank unticked Ready") {
 		t.Errorf("unseal: %s", bot[len(bot)-1])
+	}
+}
+
+// sealCheck renders the issue's text as it stands and posts with the seal on, as the wrappers run both.
+func sealCheck(t *testing.T, lab *sealLab, url string) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "issue.md"), filepath.Join(dir, "out")
+
+	lab.mu.Lock()
+	body := lab.body
+	lab.mu.Unlock()
+
+	if err := os.WriteFile(in, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := run(
+		[]string{"preview", "render", "--ready", "--out-dir", out, in},
+		&stdout,
+		&stderr,
+	); code > exitInvalid {
+		t.Fatalf("render: exit %d: %s", code, stderr.String())
+	}
+
+	stdout.Reset()
+
+	if code := run([]string{
+		"preview", "post", "--forge", "gitlab", "--repo", "group/catalog", "--issue", "7", "--api-url", url,
+		"--label", "Schedule", "--sealed-label", "Schedule ready", out,
+	}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("post: exit %d: %s", code, stderr.String())
+	}
+
+	return stdout.String()
+}
+
+// botNote adds a note as the bot, as an earlier release would have written it.
+func (s *sealLab) botNote(body string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.notes = append(s.notes, map[string]any{
+		"id": len(s.notes) + 1, "body": body, "author": map[string]string{"username": "project_1_bot"},
+	})
+}
+
+// TestSealCarryOver: a seal checked under other rules is carried over while the issue holds the same schedule, and
+// lapses otherwise until Ready is unticked and ticked again.
+func TestSealCarryOver(t *testing.T) {
+	t.Setenv("GITLAB_TOKEN", "secret")
+
+	const schedule = "# Night Shift\n\n> [!SCHEDULE-STATE] Medium\n> - `22:00` to `06:00` MON-FRI\n"
+
+	r, err := cs.Evaluate([]byte(schedule), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	canonical, err := r.Canonical()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	digest := preview.CanonicalDigest(canonical)
+
+	lab := &sealLab{body: schedule + "\n- [x] Ready\n"}
+	srv := httptest.NewServer(lab)
+
+	defer srv.Close()
+
+	// Sealed by v0.5.x, which recorded no rules: the same schedule now, so the seal is carried over, once.
+	lab.botNote(seal.Comment(digest, "", seal.NewPeople("alice", nil), seal.Version{Tool: "old"}, "merge request"))
+
+	if o := sealCheck(t, lab, srv.URL); !strings.Contains(o, "carried the seal of "+digest) {
+		t.Fatalf("old seal: %s", o)
+	}
+
+	bot := lab.bot()
+	if c := bot[len(bot)-1]; !strings.Contains(c, "**Seal carried over:**") || strings.Contains(c, "@") ||
+		!strings.Contains(c, "rules=sha256:") {
+		t.Errorf("carry-over note: %s", c)
+	}
+
+	if o := sealCheck(
+		t,
+		lab,
+		srv.URL,
+	); strings.Contains(o, "carried") ||
+		!slices.Contains(lab.labels, "Schedule ready") {
+		t.Errorf("carried over again: %s, labels %q", o, lab.labels)
+	}
+
+	// Sealed under other rules, and the schedule changed since: the seal lapses and the label goes.
+	other := "sha256:" + strings.Repeat("1", 64)
+	lab.botNote(seal.Comment(digest, other, seal.NewPeople("alice", nil), seal.Version{Tool: "old"}, "merge request"))
+	lab.edit("bob", strings.Replace(schedule, "22:00", "21:00", 1)+"\n- [x] Ready\n", "changed the description")
+
+	if o := sealCheck(t, lab, srv.URL); !strings.Contains(o, "let the seal of "+digest+" lapse") {
+		t.Fatalf("lapse: %s", o)
+	}
+
+	bot = lab.bot()
+	if c := bot[len(bot)-1]; !strings.Contains(c, "**Seal lapsed:**") || !strings.Contains(c, "@bob, to seal it") ||
+		slices.Contains(lab.labels, "Schedule ready") {
+		t.Errorf("lapse note: %s, labels %q", c, lab.labels)
+	}
+
+	// Still ticked: nothing happens until the untick.
+	if o := sealCheck(t, lab, srv.URL); strings.Contains(o, "sealed") {
+		t.Errorf("a lapsed seal must wait for the untick: %s", o)
+	}
+
+	lab.edit("carol", strings.Replace(lab.body, "[x]", "[ ]", 1), "marked the checklist item **Ready** as incomplete")
+
+	if o := sealCheck(t, lab, srv.URL); !strings.Contains(o, "acknowledged the untick") {
+		t.Fatalf("untick: %s", o)
+	}
+
+	lab.edit("carol", strings.Replace(lab.body, "[ ]", "[x]", 1), "marked the checklist item **Ready** as completed")
+
+	if o := sealCheck(t, lab, srv.URL); !strings.Contains(o, "sealed sha256:") ||
+		!slices.Contains(lab.labels, "Schedule ready") {
+		t.Errorf("tick after the lapse: %s, labels %q", o, lab.labels)
 	}
 }
