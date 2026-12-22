@@ -271,7 +271,8 @@ func directLinks(po *playground.Options, repoRoot string, fiddle bool) (*preview
 func addEvalFlags(fs *flag.FlagSet) *evalFlags {
 	var e evalFlags
 
-	fs.IntVar(&e.opts.SampleInterval, "sample-interval", 1, "every time must be a multiple of it; must divide 60")
+	fs.IntVar(&e.opts.SampleInterval, "sample-interval", preview.DefaultSampleInterval,
+		"every time must be a multiple of it, in minutes; must divide 60 (1 allows any minute)")
 	// A value, not a boolean flag, as in the core CLI: `--require-base true` must not read "true" as the file.
 	fs.Func("require-base", "true: the document must contain a BASE block (true or false)", func(s string) error {
 		switch s {

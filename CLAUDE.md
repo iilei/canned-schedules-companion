@@ -347,7 +347,8 @@ talks to a forge lives here.
   (checked with the page's own `fromHash` logic). Without the flag, `comment.md` stays byte-identical to the core
   example's `schedule:check`.
   - **The link carries the run's options (decided 2026-11-09, core #57):** `FiddleLink(base, doc, opts)` sets
-    `?sample-interval=` and `?downsample=` (only when not the default; they replace the base's) and appends the
+    `?sample-interval=` and `?downsample=` (only when not the default; they replace the base's; the interval's default is
+    15 since core `v0.4.0`, `preview.DefaultSampleInterval`, so `1` is sent too) and appends the
     other options as `?arg=`, one argument each, after the base's own, so the run's config overrides come later and
     win. Without options beyond the defaults the base stays byte for byte. The page checks `?arg=` itself
     (`internal/web/link.go` in the core); pages built before that ignore it.

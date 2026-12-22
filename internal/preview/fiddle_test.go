@@ -172,6 +172,32 @@ func TestParseFiddleBase(t *testing.T) {
 	}
 }
 
+// TestFiddleLinkSampleInterval: the link names the interval unless it is the default both sides share.
+func TestFiddleLinkSampleInterval(t *testing.T) {
+	t.Parallel()
+
+	r, err := cs.Evaluate([]byte("# Plan\n"), nil)
+	if err != nil || r.Output == nil || r.Output.Constraints.SampleInterval != preview.DefaultSampleInterval {
+		t.Fatalf("DefaultSampleInterval must be the library's default: %+v, %v", r, err)
+	}
+
+	base, err := preview.ParseFiddleBase("https://schedules.example.com/")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for interval, want := range map[int]string{0: "", preview.DefaultSampleInterval: "", 1: "1", 5: "5", 30: "30"} {
+		u, err := url.Parse(preview.FiddleLink(base, nil, &cs.Options{SampleInterval: interval}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := u.Query().Get("sample-interval"); got != want {
+			t.Errorf("interval %d: ?sample-interval=%q, want %q", interval, got, want)
+		}
+	}
+}
+
 func TestFiddleLinkOptions(t *testing.T) {
 	t.Parallel()
 
@@ -183,7 +209,7 @@ func TestFiddleLinkOptions(t *testing.T) {
 	}
 
 	link := preview.FiddleLink(base, []byte("# Plan\n"), &cs.Options{
-		SampleInterval: 15,
+		SampleInterval: 10,
 		RequireBase:    true,
 		AlertPattern:   "(?i)NOTE|TIP",
 		Config:         []cs.ConfigOverride{{Path: "states", Value: `[{"id":"Off","display-name":"Off"}]`}},
@@ -196,7 +222,7 @@ func TestFiddleLinkOptions(t *testing.T) {
 	}
 
 	q := u.Query()
-	if q.Get("theme") != "dark" || q["sample-interval"][0] != "15" || len(q["sample-interval"]) != 1 ||
+	if q.Get("theme") != "dark" || q["sample-interval"][0] != "10" || len(q["sample-interval"]) != 1 ||
 		q.Get("downsample") != "30" {
 		t.Errorf("the page's own parameters: %v", q)
 	}
