@@ -88,7 +88,8 @@ address. Pages older than the lock ignore it.
 
 Flags with the canned-schedules CLI's names and meaning: `--sample-interval`, `--require-base true|false`, `--base`,
 `--error-unless-alert-pattern`, `--set-config-at` / `--set-config-value` (repeatable pairs) and
-`--preview-downsample N`.
+`--preview-downsample N`. Without `--sample-interval`, times sit on a 15-minute grid, as in canned-schedules since
+`v0.4.0`; `--sample-interval 1` allows any minute.
 
 Exit codes: 0 valid or no schedule at all, 1 the schedule has errors (the files are still written), 2 unusable command
 line or input.

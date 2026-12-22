@@ -11,6 +11,10 @@ import (
 	cs "github.com/iilei/canned-schedules"
 )
 
+// DefaultSampleInterval is canned-schedules' own default (since v0.4.0), used without --sample-interval and by the
+// playground without ?sample-interval=.
+const DefaultSampleInterval = 15
+
 // FiddleLabel is the text of the playground link for a schedule with errors.
 const FiddleLabel = "Try this schedule in the playground and see its week"
 
@@ -90,7 +94,8 @@ func linkQuery(opts *cs.Options) (map[string]string, []string) {
 		return set, args
 	}
 
-	if opts.SampleInterval > 1 {
+	// 0 is the library's default. Any other value than the page's own default is sent, a finer one (1) too.
+	if opts.SampleInterval != 0 && opts.SampleInterval != DefaultSampleInterval {
 		set["sample-interval"] = strconv.Itoa(opts.SampleInterval)
 	}
 
