@@ -309,7 +309,7 @@ talks to a forge lives here.
   `contents: read`) and `templates/editor-kit.yml` (merge request pipelines and the default branch, `changes` on the
   folder and the args file, no token); `action:version` covers both. First released in `v0.3.13`; live-tested on the demo
   repo (the action) and the local GitLab catalog (the template). CI's `editor-kit` job (2026-12-07) runs the action
-  against the newest release on a kit committed in `testdata/editor-kit` (canned-schedules 0.3.10 with that folder's
+  against the newest release on a kit committed in `testdata/editor-kit` (canned-schedules 0.4.0 with that folder's
   `canned-schedules.args`): it must pass, and fail with `stale.args` (one more state) and with a missing folder.
   **The check builds with the generator it links** and only stamps the kit's version, so a kit written by another core
   release differs whenever the generator changed (0.3.10 did). The job tests the released action, so a core bump in
